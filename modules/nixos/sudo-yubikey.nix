@@ -23,7 +23,8 @@
 
       # pam_exec hook before the key checks. At this computer with no YubiKey
       # plugged in, raise the popup's "insert" flag and hold sudo up to 30s for
-      # the key; once it appears the key checks below can use it. Away from the
+      # the key; once it appears the key checks below can use it. The popup's
+      # Dismiss deletes the flag, which ends the wait early. Away from the
       # computer or already plugged in, it returns at once. Its result never
       # decides auth.
       waitForKey = pkgs.writeShellScript "sudo-yubikey-wait" ''
@@ -49,6 +50,7 @@
         trap 'exit 0' INT TERM
         install -m 0644 -o "$uid" /dev/null "$flag"
         for _ in $(seq 60); do
+          [ -e "$flag" ] || exit 0
           # A moment for gpg's scdaemon to see the newly attached card.
           if key_present; then sleep 1; exit 0; fi
           sleep 0.5

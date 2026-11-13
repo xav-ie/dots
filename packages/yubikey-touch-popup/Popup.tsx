@@ -20,10 +20,12 @@ export type Mode = keyof typeof MODES;
 // A small top-centre layer surface, the Linux twin of nox's yubikey-touch-prompt.
 // It never takes the keyboard (Keymode.NONE), so it can sit over the PIN
 // pinentry or the terminal sudo runs in without stealing focus.
-export default function Popup() {
+// `onDismiss` backs the Dismiss button, which only the insert prompt shows.
+export default function Popup(onDismiss: () => void) {
   let icon: Gtk.Image;
   let title: Gtk.Label;
   let detail: Gtk.Label;
+  let dismiss: Gtk.Button;
 
   const win = (
     <window
@@ -42,6 +44,15 @@ export default function Popup() {
           <label $={(ref) => (title = ref)} class="title" xalign={0} />
           <label $={(ref) => (detail = ref)} class="detail" xalign={0} />
         </box>
+        <button
+          $={(ref) => (dismiss = ref)}
+          class="dismiss"
+          label="Dismiss"
+          valign={Gtk.Align.CENTER}
+          hexpand
+          halign={Gtk.Align.END}
+          onClicked={onDismiss}
+        />
       </box>
     </window>
   ) as Astal.Window;
@@ -57,6 +68,7 @@ export default function Popup() {
       icon.iconName = text.icon;
       title.label = text.title;
       detail.label = text.detail;
+      dismiss.visible = mode === "insert";
       win.visible = true;
     },
   };

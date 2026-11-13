@@ -8,7 +8,8 @@ import Popup, { Mode } from "./Popup";
 // shows, "insert" winning over "touch":
 //   - the insert flag: sudo's PAM hook (modules/nixos/sudo-yubikey.nix) creates
 //     it while it waits for a key that isn't plugged in, and removes it when the
-//     key arrives or it gives up.
+//     key arrives or it gives up. Dismiss deletes it, which also ends sudo's
+//     wait so it goes on to the password.
 //   - yubikey-touch-detector's socket, which sends fixed 5-byte events: `GPG_1`
 //     when the key starts waiting for a touch, `GPG_0` when it stops (likewise
 //     U2F_ and MAC_).
@@ -26,6 +27,14 @@ let touch = false;
 function render() {
   const mode: Mode | null = insert ? "insert" : touch ? "touch" : null;
   popup.show(mode);
+}
+
+function dismissInsert() {
+  try {
+    Gio.File.new_for_path(INSERT_FLAG).delete(null);
+  } catch {
+    // Already gone: sudo stopped waiting on its own.
+  }
 }
 
 function watchInsertFlag() {
@@ -88,7 +97,7 @@ app.start({
   css: style,
   gtkTheme: "Adwaita",
   main() {
-    popup = Popup();
+    popup = Popup(dismissInsert);
     app.add_window(popup.win);
     // Resident with no window showing most of the time.
     app.hold();
