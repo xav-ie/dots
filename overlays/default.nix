@@ -127,6 +127,39 @@ in
           inputs.notification-cleaner.packages.${final.stdenv.hostPlatform.system}.default
         else
           null;
+      # Rust PulseAudio backend instead of the deprecated C one, whose
+      # get_latency asserts on an uninitialized variable and kills Signal calls.
+      # The lockfile replaces the submodule's stale one (cubeb-backend 0.32 vs ^0.34.1).
+      cubeb =
+        if final.stdenv.hostPlatform.isLinux then
+          prev.cubeb.overrideAttrs (
+            finalAttrs: old: {
+              src = final.fetchFromGitHub {
+                owner = "mozilla";
+                repo = "cubeb";
+                inherit (old.src) rev;
+                fetchSubmodules = true;
+                hash = "sha256-wmGeYMJdgI5+CVWgexMdrRJVUWZ01taGPhqaeoWz7V4=";
+              };
+              cargoRoot = "src/cubeb-pulse-rs";
+              cargoDeps = final.rustPlatform.importCargoLock { lockFile = ./cubeb-pulse-rs.Cargo.lock; };
+              postPatch = (old.postPatch or "") + ''
+                cp ${./cubeb-pulse-rs.Cargo.lock} ${finalAttrs.cargoRoot}/Cargo.lock
+              '';
+              nativeBuildInputs = old.nativeBuildInputs ++ [
+                final.rustPlatform.cargoSetupHook
+                final.cargo
+                final.rustc
+              ];
+              cmakeFlags = old.cmakeFlags ++ [ (final.lib.cmakeBool "BUILD_RUST_LIBS" true) ];
+              postInstall = (old.postInstall or "") + ''
+                install -Dm644 ../${finalAttrs.cargoRoot}/target/release/libcubeb_pulse.a $lib/lib/libcubeb_pulse.a
+                sed -i 's/^Libs.private:/Libs.private: -lcubeb_pulse -lpulse/' $lib/lib/pkgconfig/libcubeb.pc
+              '';
+            }
+          )
+        else
+          prev.cubeb;
       uair = prev.uair.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           (final.fetchpatch {
