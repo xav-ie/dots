@@ -35,4 +35,16 @@ window#yubikey-touch-popup {
     font-size: 12px;
     color: $dim;
   }
+
+  .dismiss {
+    background: rgba($accent, 0.15);
+    border: 1px solid $border-color;
+    border-radius: 8px;
+    color: $fg;
+    padding: 4px 12px;
+
+    &:hover {
+      background: rgba($accent, 0.3);
+    }
+  }
 }
