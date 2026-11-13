@@ -1,6 +1,7 @@
-# Two-day forecast for hyprland.nix's WEATHER label, as a `hyprlock-weather`
-# module arg. Reads $XDG_CONFIG_HOME/hyprlock-weather/config.toml like any other
-# app; missing/empty → wttr.in geolocates by IP.
+# Two-day forecast and agenda for hyprland.nix's Today/Tomorrow card labels, rendered by
+# hyprlock-potd into $XDG_CACHE_HOME/hyprlock/{card,hilo}-<day>.txt. Reads
+# $XDG_CONFIG_HOME/hyprlock-weather/config.toml like any other app; missing/empty
+# → wttr.in geolocates by IP.
 #
 # Here that file is a symlink to a sops-rendered one, because both the repo and
 # the Nix store are world-readable and the query names where I live:
@@ -42,9 +43,16 @@
           |> builtins.readFile
           |>
             builtins.replaceStrings
-              [ "\${sansFont}" "\${agenda}" ]
+              [ "\${advances}" "\${agenda}" "\${sansFont}" ]
               [
-                (fonts.name "sans")
+                (toString (
+                  pkgs.runCommand "inter-advances.json"
+                    { nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.fonttools ])) ]; }
+                    ''
+                      python3 ${./font-advances.py} ${fonts.package "sans"}/share/fonts/truetype/Inter.ttc \
+                        ${fonts.name "sans"} 22 >$out
+                    ''
+                ))
                 (lib.getExe (
                   pkgs.writeShellApplication {
                     name = "hyprlock-agenda";
@@ -56,6 +64,7 @@
                     text = builtins.readFile ./hyprlock-agenda.sh;
                   }
                 ))
+                (fonts.name "sans")
               ];
       };
       potd = pkgs.writeShellApplication {
@@ -68,6 +77,7 @@
           pkgs.gnused
           pkgs.imagemagick
           pkgs.jq
+          pkgs.procps
         ];
         text =
           builtins.readFile ./hyprlock-potd.sh
@@ -79,13 +89,10 @@
         config.lib.file.mkOutOfStoreSymlink
           osConfig.sops.templates."hyprlock-weather.toml".path;
 
-      # `hyprlock-weather 0|1 [--hilo]` renders the Today/Tomorrow card label: weather row, a gap
-      # the baked graph fills, then the agenda. Same source and weatherCode→glyph mapping as the
-      # notification-center Weather card, so the two stay visually consistent.
-      _module.args.hyprlock-weather = weather;
-
-      # Re-bake the lock background every 15 minutes (and soon after login): the cards follow the agenda's
-      # length and the graphs the forecast; hyprlock reloads the image while locked.
+      # Re-bake the lock background and card labels every 15 minutes (and soon after login): the
+      # cards follow the agenda's length and the graphs the forecast. `hyprlock-weather 0|1 [--hilo]`
+      # renders a card's label (weather row, a gap the baked graph fills, then the agenda) with the
+      # same source and weatherCode→glyph mapping as the notification-center Weather card.
       systemd.user.services.hyprlock-potd = {
         Unit.Description = "Bake the hyprlock picture-of-the-day background";
         Service = {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Two-day Google Calendar agenda (work + personal) as JSON [[{time,dur,acct,title}], [..]], cached 10 min.
+# Two-day Google Calendar agenda (work + personal) as JSON [[{time,dur,end,acct,title}], [..]], cached 10 min.
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/hyprlock/agenda.json"
 mkdir -p "$(dirname "$cache")"
 
@@ -42,7 +42,7 @@ return JSON.stringify(days.map((d, i) =>
   events
     .filter((e) => (e.allDay ? e.start <= d && e.end > d : e.start.slice(0, 10) === d))
     .sort((a, b) => (a.allDay ? "" : a.start).localeCompare(b.allDay ? "" : b.start))
-    .map((e) => ({ time: e.allDay ? "all day" : hm(e.start), dur: dur(e), acct: e.acct, title: e.title.trim() })),
+    .map((e) => ({ time: e.allDay ? "all day" : hm(e.start), dur: dur(e), end: e.allDay ? null : e.end, acct: e.acct, title: e.title.trim() })),
 ));
 EOF
   )
@@ -52,7 +52,7 @@ EOF
   body=$(jq -n --arg c "$code" '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:"execute",arguments:{code:$c}}}')
   res=$(curl -sS -m 20 "${hdr[@]}" -H "Mcp-Session-Id: $sid" "$url" -d "$body" | sed -n 's/^data: //; /^{/p' |
     jq -r 'select(.id == 2) | .result.content[0].text | fromjson | select(.status == "completed" and .execution.ok) | .execution.value')
-  [[ -n $res ]] && printf '%s\n' "$res" >"$cache"
+  [[ -n $res ]] && printf '%s\n' "$res" >"$cache.tmp" && mv "$cache.tmp" "$cache"
 }
 # a failed fetch (offline after wake, executor down) falls back to the stale cache
 if [[ ! -f $cache || $(($(date +%s) - $(stat -c %Y "$cache"))) -gt 600 ]]; then fetch || true; fi

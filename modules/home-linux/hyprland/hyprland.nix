@@ -7,7 +7,6 @@
       osConfig,
       pkgs,
       fonts,
-      hyprlock-weather,
       ...
     }:
     let
@@ -90,7 +89,10 @@
           hyprlock = {
             enable = true;
             package = pkgs.hyprlock.overrideAttrs (old: {
-              patches = (old.patches or [ ]) ++ [ ./hyprlock-zink-flush.patch ];
+              patches = (old.patches or [ ]) ++ [
+                ./hyprlock-background-reload.patch
+                ./hyprlock-zink-flush.patch
+              ];
             });
             settings = {
               "$font" = fonts.name "sans";
@@ -110,7 +112,8 @@
               };
 
               # Baked by hyprlock-potd (picture of the day + blurred cards, graphs and agenda bars
-              # behind the labels below); reloaded while locked so an hourly re-bake shows up.
+              # behind the labels below); reloaded while locked so each 15-minute re-bake shows up,
+              # at once via the SIGUSR2 hyprlock-potd sends.
               background = {
                 monitor = "";
                 path = "${config.xdg.cacheHome}/hyprlock/potd-lock.jpg";
@@ -173,7 +176,8 @@
                     day:
                     {
                       monitor = "";
-                      text = "cmd[update:900000] ${lib.getExe hyprlock-weather} ${toString day}";
+                      # written by hyprlock-potd with the background; :1 lets its SIGUSR2 refresh it
+                      text = "cmd[update:60000:1] cat ${config.xdg.cacheHome}/hyprlock/card-${toString day}.txt";
                       color = fg;
                       font_size = 38;
                       font_family = mono;
@@ -191,7 +195,7 @@
                     day:
                     card day
                     // {
-                      text = "cmd[update:900000] ${lib.getExe hyprlock-weather} ${toString day} --hilo";
+                      text = "cmd[update:60000:1] cat ${config.xdg.cacheHome}/hyprlock/hilo-${toString day}.txt";
                       text_align = "right";
                       position = "-${toString (1780 - day * 810)}, -80";
                       halign = "right";

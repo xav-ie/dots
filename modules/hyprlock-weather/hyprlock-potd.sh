@@ -1,5 +1,5 @@
 # Bake the lock background: Bing picture of the day (refetched at most every 6h) with the Today/Tomorrow
-# cards drawn in, sized to the hyprlock-weather labels hyprlock draws on top.
+# cards drawn in, plus the card label text hyprlock draws on top of them.
 dir="${XDG_CACHE_HOME:-$HOME/.cache}/hyprlock"
 mkdir -p "$dir"
 if [[ ! -f $dir/potd.jpg || $(($(date +%s) - $(stat -c %Y "$dir/potd.jpg"))) -gt 21600 ]]; then
@@ -18,13 +18,28 @@ pango_h() {
   magick -density 96 -background none pango:@"$f" -format %h info:
   rm -f "$f"
 }
-b0=$((($(pango_h "$(${weather} 0)") + 110) * 3 / 2))
-b1=$((($(pango_h "$(${weather} 1)") + 110) * 3 / 2))
+# Each label is rendered once here and written out for hyprlock to cat (see the end), so the text
+# always matches the cards baked under it. Events drop off the end, behind a "+N more" line, until
+# the card ends 50px above the screen's bottom edge (card bottom = text height + 110, of 1440).
+card() {
+  local out max
+  out=$(${weather} "$1")
+  max=$(grep -c "foreground='#f0cfa0'" <<<"$out" || true)
+  while ((max > 0 && $(pango_h "$out") > 1280)); do
+    max=$((max - 1))
+    out=$(${weather} "$1" --max "$max")
+  done
+  printf '%s\n' "$out"
+}
+text0=$(card 0) text1=$(card 1)
+texts=("$text0" "$text1")
+b0=$((($(pango_h "$text0") + 110) * 3 / 2))
+b1=$((($(pango_h "$text1") + 110) * 3 / 2))
 # Agenda event bars + a faint band behind every other event. Events are runs of lines carrying the
 # (invisible) ▍ marker; each run is located by measuring the label prefix that ends at it with pango.
 stripes=() bars=()
 for d in 0 1; do
-  mapfile -t lines < <(${weather} "$d")
+  mapfile -t lines <<<"${texts[d]}"
   block=0 start=-1 x=$((80 + d * 810))
   for ((k = 0; k <= ${#lines[@]}; k++)); do
     if [[ $k -lt ${#lines[@]} && ${lines[k]} == *▍* ]]; then
@@ -41,7 +56,7 @@ for d in 0 1; do
 done
 
 # the graph sits in the 6 blank rows under the icon + description row
-gtop=$((80 + $(pango_h "$(${weather} 0 | sed -n 1,2p)") + 10))
+gtop=$((80 + $(pango_h "$(sed -n 1,2p <<<"$text0")") + 10))
 
 # Rain area (0-100%, gridlines at 50/100) + temperature line per day; temperature shares one scale
 # across both days (the high/low numbers sit in the weather row above).
@@ -86,5 +101,21 @@ magick -respect-parentheses "$dir/potd.jpg" -resize '3840x2160^' -gravity center
   -alpha off -compose CopyOpacity -composite \) -compose over -composite \
   -font "$(fc-match -f '%{file}' Inter)" -pointsize 30 "${graphs[@]}" \
   "$dir/potd-lock.tmp.jpg"
-# atomic swap: hyprlock reloads this path on a timer
+for d in 0 1; do
+  printf '%s\n' "${texts[d]}" >"$dir/card-$d.tmp"
+  ${weather} "$d" --hilo >"$dir/hilo-$d.tmp"
+done
+# atomic swaps: hyprlock rereads these on its timers
+for d in 0 1; do
+  mv "$dir/card-$d.tmp" "$dir/card-$d.txt"
+  mv "$dir/hilo-$d.tmp" "$dir/hilo-$d.txt"
+done
 mv "$dir/potd-lock.tmp.jpg" "$dir/potd-lock.jpg"
+
+# SIGUSR2 makes a running hyprlock reload the background and the card labels now, together, instead
+# of each on its own timer. Only hyprlock older than 30s: it installs the handler after taking the
+# session lock, and before that the signal's default action would kill it.
+mapfile -t pids < <(pgrep -x -O 30 hyprlock || true)
+if ((${#pids[@]})); then
+  kill -USR2 "${pids[@]}"
+fi
