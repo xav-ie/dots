@@ -1,0 +1,42 @@
+--- a/src/renderer/widgets/Background.cpp
++++ b/src/renderer/widgets/Background.cpp
+@@ -6,6 +6,7 @@
+ #include "../../helpers/Log.hpp"
+ #include "../../helpers/MiscFunctions.hpp"
+ #include "../../core/AnimationManager.hpp"
++#include "../../core/Egl.hpp"
+ #include "../../config/ConfigManager.hpp"
+ #include <chrono>
+ #include <hyprlang.hpp>
+@@ -306,6 +307,19 @@
+ }
+ 
+ void CBackground::onReloadTimerUpdate() {
++    // The cross-fade only advances on rendered frames, so with DPMS off it never
++    // ends and pendingResource stays set forever. Finish it before reloading.
++    if (pendingAsset) {
++        g_pEGL->makeCurrent(nullptr);
++        crossFadeProgress->warp();
++    }
++
++    // Refuse before recording the new mtime, so the next tick retries this file.
++    if (pendingResource) {
++        Log::logger->log(Log::WARN, "Background image update still pending! - Deferring reload of {}", path);
++        return;
++    }
++
+     const std::string OLDPATH = path;
+ 
+     // Path parsing and early returns
+@@ -333,11 +347,6 @@
+         return;
+     }
+ 
+-    if (pendingResource) {
+-        Log::logger->log(Log::WARN, "Background image update still pending! - Refusing to load {}", path);
+-        return;
+-    }
+-
+     pendingResource = true;
+ 
+     // Issue the next request

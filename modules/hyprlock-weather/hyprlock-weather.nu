@@ -86,23 +86,40 @@ let weather = {|day|
   }
 }
 
-# Agenda titles are 22pt Inter (~14-16px/char), so 42 chars wrap safely in the 700px card column.
-let width = 42
-let wrap = {|t n|
-  let words = $t | split row " " | where {|w| $w != "" }
-  let lines = $words | reduce -f [""] {|w, acc|
+# Agenda titles are 22pt Inter, wrapped by the font's own advance widths (px per character, unknown
+# glyphs counted wide) to fit the 700px card column after the bar.
+let advances = open ${advances}
+let width = 680
+let advance = {|c| $advances | get -o $c | default 30 }
+let px = {|s| $s | split chars -g | each {|c| do $advance $c } | math sum }
+# longest prefix of $s that fits in $w px
+let fit = {|s w|
+  $s | split chars -g | reduce -f {text: "" px: 0 full: false} {|c acc|
+    let cw = do $advance $c
+    if $acc.full or ($acc.px + $cw) > $w { $acc | upsert full true } else { {text: ($acc.text + $c) px: ($acc.px + $cw) full: false} }
+  } | get text
+}
+let wrap = {|t w|
+  let words = $t | split row " " | where {|x| $x != "" }
+  let lines = $words | reduce -f [""] {|word acc|
     let last = $acc | last
-    if $last == "" { $acc | drop | append ($w | str substring -g 0..<$n) } else if (($last | str length -g) + 1 + ($w | str length -g)) <= $n { $acc | drop | append $"($last) ($w)" } else { $acc | append ($w | str substring -g 0..<$n) }
+    if $last == "" { $acc | drop | append (do $fit $word $w) } else if (do $px $"($last) ($word)") <= $w { $acc | drop | append $"($last) ($word)" } else { $acc | append (do $fit $word $w) }
   }
   if ($lines | length) > 2 {
-    let second = $lines | get 1
-    [($lines | get 0) ((if ($second | str length -g) >= $n { $second | str substring -g 0..<($n - 1) } else { $second }) + "…")]
+    [($lines | get 0) ((do $fit ($lines | get 1) ($w - (do $px "…"))) + "…")]
   } else { $lines }
 }
-let agenda = {|events|
+let note = {|t| $"<span font_family='${sansFont}' foreground='#a9b1d6'>($t)</span>" }
+# Ended events drop off; past $max events the rest collapse into a "+N more" line.
+let agenda = {|events max|
   if $events == null { return [] }
-  if ($events | is-empty) { return ["<span font_family='${sansFont}' foreground='#a9b1d6'>nothing scheduled</span>"] }
-  $events | each {|e|
+  if ($events | is-empty) { return [(do $note "nothing scheduled")] }
+  let now = date now
+  let upcoming = $events | where {|e| $e.end? == null or ($e.end | into datetime) > $now }
+  if ($upcoming | is-empty) { return [(do $note "nothing else today")] }
+  let shown = $upcoming | first $max
+  let more = ($upcoming | length) - ($shown | length)
+  $shown | each {|e|
     # invisible: keeps the indent and tells the lock image which colour to bake the bar in
     let bar = $"<span foreground='(if $e.acct == 'work' { '#7aa2f7' } else { '#bb9af7' })' alpha='1'>▍</span>"
     # mono line padded to the 40 cells after the bar, so the duration sits flush right
@@ -111,13 +128,16 @@ let agenda = {|events|
     [$"($bar)<span foreground='#f0cfa0'>($e.time)('' | fill -w $gap)<span foreground='#cdb4fb'>($dur)</span></span>"]
     | append $"<span line_height='0.2'>($bar)</span>"
     | append (do $wrap $e.title $width | each {|l| $"($bar)<span font_family='${sansFont}'>(do $esc $l)</span>" })
-  } | each {|lines| $lines | str join "\n" } | str join "\n<span size='68%'> </span>\n"
+  }
+  | append (if $more > 0 { [[(do $note $"+($more) more")]] } else { [] })
+  | each {|lines| $lines | str join "\n" } | str join "\n<span size='68%'> </span>\n"
   | lines
 }
 
 # --hilo: the day's high/low alone, for a right-aligned label over the card; an invisible header and
 # icon give it the weather row's exact line metrics so it shares that baseline.
-def main [day: int = 0, --hilo] {
+# --max: show at most this many events (hyprlock-potd lowers it until the card fits the screen).
+def main [day: int = 0, --hilo, --max: int = 1000] {
   let x = do $weather $day
   if $hilo {
     if $x == null { return }
@@ -141,7 +161,7 @@ def main [day: int = 0, --hilo] {
   let events = try { ^${agenda} | from json | get -o $day } catch { null }
   [$head $row]
   | append $graph
-  | append (do $agenda $events | each {|l| $"<span font='CaskaydiaCove Nerd Font Mono 22'>($l)</span>" })
+  | append (do $agenda $events $max | each {|l| $"<span font='CaskaydiaCove Nerd Font Mono 22'>($l)</span>" })
   | str join "\n"
   | print
 }
