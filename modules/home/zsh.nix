@@ -54,7 +54,7 @@
                   source /etc/set-environment
                 fi
                 unset __HM_SESS_VARS_SOURCED
-                source $HOME/.zshenv
+                source ${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh
 
                 ${fzfTabInitExtra}
                 # comment this if you face weird direnv issues
