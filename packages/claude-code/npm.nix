@@ -59,6 +59,13 @@ let
       name = "code-block-links";
       args = sed ''s@\(case"code":{let ${ident}=${capture}\.lang??"";\)\(if(!${ident}&&\2\.codeBlockStyle!=="indented")return \2\.text\.replace(/\\S(?:\.\*\\S)?/g,${capture}("permission",${capture}))+${capture}\)\([^@]*case"codespan":[^@]*if(${capture}&&![^@]*URL\.canParse([^)]*))return ${capture}(\)@\1if(\8\&\&/^https?:\\/\\/\\S+$/.test(\2.text.trim())\&\&URL.canParse(\2.text.trim()))return \9(\2.text.trim(),\4("permission",\5)(\2.text.trim()),{themeName:\5,supportsHyperlinks:!0})+\6;\3\7@g'';
     }
+    # A mouse selection starting left of a blockquote copies its `▎ ` gutter.
+    # Strip it from each copied line before the rows are joined:
+    #   …n.scrolledOffBelowSW[T]);return v.join(`\n`)
+    {
+      name = "copy-without-quote-gutter";
+      args = sed ''s#\(scrolledOffBelowSW\[${ident}\]);return ${ident}\)\.join(`$#\1.map((l)=>l.replace(/^ *(\\u258E ?)+/,"")).join(`#'';
+    }
     # OSC 8 hyperlinks are only emitted for an allowlist of TERM_PROGRAMs, and
     # herdr sets its own. herdr re-emits OSC 8 to the outer terminal, so allow
     # it: a long URL wrapped onto several lines then stays one clickable link.
