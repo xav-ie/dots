@@ -34,6 +34,51 @@ let
   capture = "\\(${ident}\\)";
   sed = script: "-e '${script}'";
 
+  # Startup mascot palettes, one picked at random per session (see the
+  # mascot-palettes patch). Each is a `paint(column, row)` returning an
+  # `rgb(…)` string; preview candidates by drawing them over the mascot's
+  # glyphs in a truecolor terminal. A `split` palette also paints the lower
+  # half of the body row in its row 2 (feet) color.
+  split = paint: "Object.assign(${paint},{split:1})";
+
+  # The pixel mascot for Kitty graphics terminals (see the mascot-pixels
+  # patch): the variants module with its exports stripped, then the runtime,
+  # as one function body.
+  mascotKitty = pkgs.writeText "claude-mascot-kitty.js" (
+    lib.replaceStrings [ "\nexport " ] [ "\n" ] (builtins.readFile ./mascot/variants.mjs)
+    + builtins.readFile ./mascot/runtime.js
+  );
+  mascotPalettes = [
+    # aurora
+    ''(x,y)=>{let s=[[80,255,160],[60,200,220],[170,110,255]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # bi flag
+    (split ''(x,y)=>"rgb("+["214,2,112","155,79,150","0,56,168"][y]+")"'')
+    # candy
+    ''(x,y)=>"rgb("+((x+y)%2?"255,255,255":"255,90,120")+")"''
+    # cotton candy
+    ''(x,y)=>{let s=[[255,160,220],[200,170,255],[140,210,255]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # fire
+    (split ''(x,y)=>{let s=[[255,230,90],[255,140,40],[220,40,40]],t=Math.max(0,Math.min(1,y/2))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}'')
+    # gold
+    ''(x,y)=>{let s=[[255,240,170],[230,180,60],[180,120,30]],t=Math.max(0,Math.min(1,(x+y*1.5)/12))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # lava lamp
+    ''(x,y)=>{let s=[[255,80,120],[255,170,60],[255,80,120]],t=Math.max(0,Math.min(1,(x*0.7+y)/9))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # matrix
+    (split ''(x,y)=>{let s=[[180,255,180],[40,220,90],[0,120,50]],t=Math.max(0,Math.min(1,y/2))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}'')
+    # ocean
+    ''(x,y)=>{let s=[[60,220,200],[60,140,255],[150,90,255]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # rainbow soft
+    ''(x,y)=>{let h=(x*26+y*12)%360/60,k=1-Math.abs(h%2-1),c=(h<1?[1,k,0]:h<2?[k,1,0]:h<3?[0,1,k]:h<4?[0,k,1]:h<5?[k,0,1]:[1,0,k]).map(v=>Math.round(100+155*v));return"rgb("+c+")"}''
+    # sunset
+    ''(x,y)=>{let s=[[255,94,98],[255,153,102],[255,214,120]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # sunset deep
+    ''(x,y)=>{let s=[[120,60,200],[230,70,130],[255,150,80]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+    # trans flag
+    (split ''(x,y)=>"rgb("+["91,206,250","245,169,184","255,255,255"][y]+")"'')
+    # vaporwave
+    ''(x,y)=>{let s=[[255,113,206],[185,103,255],[1,205,254]],t=Math.max(0,Math.min(1,(x+y*0.6)/10))*(s.length-1),i=Math.min(s.length-2,Math.floor(t)),f=t-i,c=s[i].map((v,j)=>Math.round(v+(s[i+1][j]-v)*f));return"rgb("+c+")"}''
+  ];
+
   # Add `{ name = "…"; args = sed ''s|…|…|g''; }` entries to modify the CLI. Empty
   # means the tarball binary is installed as-is, skipping extract + splice.
   patches = [
@@ -73,6 +118,42 @@ let
     {
       name = "herdr-hyperlinks";
       args = sed ''s#=\["ghostty","Hyper","kitty"#=["herdr","ghostty","Hyper","kitty"#g'';
+    }
+    # The mascot in the startup logo asks a `paint(column, row)` callback for
+    # each cell's color, defaulting to the body color when no caller passes one:
+    #   if(a[11]!==f)C=f??(()=>l)
+    # Default to one of mascotPalettes instead, picked once per process so
+    # every mascot in a session matches. `rgb(…)` strings skip the theme
+    # lookup, so any color works here.
+    #
+    # Each cell is then drawn by a span renderer that groups glyphs by color:
+    #   let b=f.at(-1),u=l===" "&&b?b.color:y(a+t,o);if(b?.color===u)…
+    #   …backgroundColor:d==="lid"?t.color:d&&"clawd_background"…
+    # For a `split` palette, body row full blocks (█, ▜) become ▀ with the
+    # row 2 color as background, so the feet color reaches half a row higher.
+    {
+      name = "mascot-palettes";
+      args = lib.concatStringsSep " " [
+        (sed "s#!==${capture})${capture}=\\1??(()=>${ident})#!==\\1)\\2=\\1??[${lib.concatStringsSep "," mascotPalettes}][globalThis.clawdPalette??=Math.floor(Math.random()*${toString (builtins.length mascotPalettes)})]#")
+        (sed ''s#let ${capture}=${capture}\.at(-1),${capture}=${capture}===" "&&\1?\1\.color:${capture}(${capture}+${capture},${capture});if(\1?\.color===\3)#let \1=\2.at(-1),\3=\4===" "\&\&\1?\1.color:\5(\6+\7,\8);if(\5.split\&\&\8===1\&\&(\4.charCodeAt(0)===9608||\4.charCodeAt(0)===9628)){\2.push({glyphs:String.fromCharCode(9600),color:\3,bg:\5(\6+\7,2)});continue}if(!\1?.bg\&\&\1?.color===\3)#'')
+        (sed ''s#backgroundColor:${capture}==="lid"?${capture}\.color:\1&&"clawd_background"#backgroundColor:\2.bg??(\1==="lid"?\2.color:\1\&\&"clawd_background")#'')
+      ];
+    }
+    # Runs after mascot-palettes, whose span renderer it extends. Where the
+    # terminal shows Kitty graphics, the span renderer prints each mascot cell
+    # as an image placeholder instead of its block glyph, and mascotKitty
+    # uploads and animates the image (see mascot/runtime.js). It runs once, on
+    # the first draw, and answers false elsewhere, leaving the block palettes.
+    # Lid (blink) spans keep the image's color so the image stays shown, and
+    # eye spans keep their dark background behind the image's eye holes. The
+    # runtime is embedded base64 so its source needs no sed escaping.
+    {
+      name = "mascot-pixels";
+      args = lib.concatStringsSep " " [
+        (sed ''s#function ${capture}({glyphs:${capture},column:${capture},row:${capture},paint:${capture},on:${capture}}){let ${capture}=\[\];for(let\[${capture},${capture}\]of Array\.from(\2)\.entries()){#function \1({glyphs:\2,column:\3,row:\4,paint:\5,on:\6}){let \7=[],K=globalThis.clawdKitty??=(()=>{try{return Function(Buffer.from("__CLAWD_KITTY__","base64").toString())()}catch{return!1}})();for(let[\8,\9]of Array.from(\2).entries()){if(K\&\&\9!==" "){let z=\7.at(-1),q=K.cell(\3+\8,\4);if(z?.kitty)z.glyphs+=q;else \7.push({glyphs:q,color:K.color,kitty:1});continue}#'')
+        (sed ''s#color:${capture}==="lid"?"clawd_background":${capture}\.color,backgroundColor:\2\.bg??(#color:\1==="lid"\&\&!\2.kitty?"clawd_background":\2.color,backgroundColor:\2.kitty?\1==="eyes"\&\&"clawd_background":\2.bg??(#'')
+        "-e 's#__CLAWD_KITTY__#'\"$(base64 -w0 ${mascotKitty})\"'#'"
+      ];
     }
     # Prompts render through a markdown lexer with the link, autolink and url
     # tokenizers stubbed out:
