@@ -98,10 +98,12 @@
               })
               jless # best JSON and YAML viewer
               just # better make
+              librsvg # rsvg-convert: SVG to PNG for the show-image mod
               lsof
               magic-wormhole-rs # send files easily
               neovide
               nix-output-monitor # better nix build
+              pngquant # compresses the show-image mod's PNGs
               pnpm
               skim # fuzzy finder (sk) — used by `zf`
               tldr
@@ -119,6 +121,7 @@
               base-ref
               browse
               cache-command
+              diagram # diagrams for the show-image mod's diagrams skill
               ff
               firefox-router
               flint

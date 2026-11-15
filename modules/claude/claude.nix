@@ -122,7 +122,8 @@
           knownMarketplacesJson =
             cfg.marketplaces
             |> lib.mapAttrs (
-              name: marketplace: {
+              name: marketplace:
+              {
                 source =
                   if marketplace.repo == null then
                     {
@@ -137,6 +138,11 @@
                 installLocation = "${config.home.homeDirectory}/.claude/plugins/marketplaces/${name}";
                 lastUpdated = "1970-01-01T00:00:00.000Z"; # Managed by Nix, not runtime updates
               }
+              # managed-settings declares mods under extraKnownMarketplaces (so
+              # allowManagedHooksOnly runs its hooks modules). Claude Code marks
+              # such an entry, replacing this symlinked file with its own copy
+              # unless the mark is already here.
+              // lib.optionalAttrs (name == "mods") { declaredByManagedSettings = true; }
             )
             |> builtins.toJSON;
 
@@ -212,6 +218,10 @@
                   stripPluginHooks name marketplace.src
                 else if name == "context-mode" then
                   patchedContextMode
+                # Linked to the working tree, not copied, so a mod edit loads
+                # with /reload-plugins and no switch.
+                else if name == "mods" then
+                  config.lib.file.mkOutOfStoreSymlink "${config.dotFilesDir}/modules/claude/mods"
                 else
                   marketplace.src;
             };
@@ -386,6 +396,8 @@
             # Its hooks call the script through this marketplace symlink, not
             # the plugin cache, which stays at version 1.0.0 across edits.
             "project-instructions".src = ./project-instructions;
+            # Mods (hooks module plugins) kept in dots; see marketplaceFiles.
+            "mods".src = ./mods;
             "runpod" = {
               repo = "runpod/runpod-plugins-official";
               src = inputs.claude-marketplace-runpod;

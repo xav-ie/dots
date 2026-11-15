@@ -1,0 +1,1 @@
+{ "name": "show-image", "version": "0.1.0", "description": "Draw images and diagrams inline in the transcript", "types": "./types/index.d.ts" }

@@ -1,0 +1,14 @@
+{
+  "name": "mods",
+  "owner": {
+    "name": "dots"
+  },
+  "plugins": [
+    {
+      "name": "show-image",
+      "source": "./show-image",
+      "description": "Draw images and diagrams inline in the transcript",
+      "version": "0.1.0"
+    }
+  ]
+}

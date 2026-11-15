@@ -92,6 +92,7 @@ rec {
   base-ref = pkgs.callPackage ./base-ref { inherit writeNuApplication; };
   browse = pkgs.callPackage ./browse { inherit ssh-client-host writeNuApplication; };
   cache-command = pkgs.callPackage ./cache-command { };
+  diagram = pkgs.callPackage ./diagram { };
   discord-mcp = pkgs.callPackage ./discord-mcp { };
   # claude-code packages need allowUnfree, passed via pkgs-unfree
   claude-code = pkgs-unfree.callPackage ./claude-code { };
