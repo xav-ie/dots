@@ -1,0 +1,15 @@
+--- a/src/sequence/layout.ts
++++ b/src/sequence/layout.ts
+@@ -71,7 +71,11 @@
+   let currentX = SEQ.padding + actorWidths[0]! / 2
+   for (let i = 0; i < diagram.actors.length; i++) {
+     if (i > 0) {
+-      const minGap = Math.max(SEQ.actorGap, (actorWidths[i - 1]! + actorWidths[i]!) / 2 + 40)
++      const pair = [diagram.actors[i - 1]!.id, diagram.actors[i]!.id].sort().join('\0')
++      const labelWidths = diagram.messages
++        .filter(m => [m.from, m.to].sort().join('\0') === pair)
++        .map(m => estimateTextWidth(m.label, FONT_SIZES.edgeLabel, FONT_WEIGHTS.edgeLabel) + 40)
++      const minGap = Math.max(SEQ.actorGap, (actorWidths[i - 1]! + actorWidths[i]!) / 2 + 40, ...labelWidths)
+       currentX += minGap
+     }
+     actorCenterX.push(currentX)
