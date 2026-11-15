@@ -15,6 +15,10 @@
   },
   "bashEditDiffEnabled": true,
   "cleanupPeriodDays": 365,
+  "env": {
+    "CLAUDE_CODE_FORCE_STRIKETHROUGH": "1",
+    "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"
+  },
   "editorMode": "vim",
   "effortLevel": "medium",
   "extraKnownMarketplaces": {
