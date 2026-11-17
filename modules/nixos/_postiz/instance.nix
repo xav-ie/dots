@@ -750,21 +750,25 @@ in
     #   backend (:3000) serves the whole API, so every /api/* 502s and the
     #     frontend renders once then dies with a client-side exception.
     #
+    #   nginx (:5000) is the only way in: traefik and the upload shim both go
+    #     through it. The image's CMD starts it daemonized (`nginx && pnpm run
+    #     pm2`) with nothing supervising it, so when it dies every request 502s
+    #     while pm2 and the healthy node processes look fine.
+    #
     # Restarting the wedged process alone, with the pod warm, comes up in ~5s.
-    # This gate polls both ports after boot and kicks whichever isn't serving.
-    # The retry loop matters: the first `pm2 restart backend` can itself die
-    # with EADDRINUSE while the wedged process still owns the socket, so a
-    # single kick is not enough. The deadlock is in upstream's init; this heals
-    # it without forking the image.
+    # This gate runs when the app starts and then on a timer, polls all three
+    # ports, and kicks whichever isn't serving. The retry loop matters: the
+    # first `pm2 restart backend` can itself die with EADDRINUSE while the
+    # wedged process still owns the socket, so a single kick is not enough. The
+    # failures are upstream's; this heals them without forking the image.
     systemd.services."${subdomain}-app-heal" = {
-      description = "Heal deadlocked Postiz backend/orchestrator";
+      description = "Heal Postiz nginx/backend/orchestrator";
       after = [ "${subdomain}.service" ];
       partOf = [ "${subdomain}.service" ];
       wantedBy = [ "${subdomain}.service" ];
       path = [ pkgs.podman ];
       serviceConfig = {
         Type = "oneshot";
-        RemainAfterExit = true;
         TimeoutStartSec = "6min";
       };
       script = # sh
@@ -796,24 +800,102 @@ in
             sleep 30
 
             down=""
-            for pair in orchestrator:3002 backend:3000; do
+            for pair in nginx:5000 orchestrator:3002 backend:3000; do
               healthy "''${pair##*:}" || down="$down ''${pair%%:*}"
             done
 
             if [ -z "$down" ]; then
-              echo "backend and orchestrator both serving (check $attempt)"
+              echo "nginx, backend and orchestrator all serving (check $attempt)"
               exit 0
             fi
 
             for proc in $down; do
-              echo "$proc not serving — restarting pm2 $proc (attempt $attempt)"
-              podman exec "$APP" pm2 restart "$proc" >/dev/null 2>&1 || true
+              echo "$proc not serving, restarting it (attempt $attempt)"
+              if [ "$proc" = nginx ]; then
+                podman exec "$APP" nginx >/dev/null 2>&1 || true
+              else
+                podman exec "$APP" pm2 restart "$proc" >/dev/null 2>&1 || true
+              fi
             done
           done
 
           echo "still not serving after retries:$down; leaving for Restart=always"
           exit 0
         '';
+    };
+
+    systemd.timers."${subdomain}-app-heal" = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "10min";
+        OnUnitInactiveSec = "5min";
+      };
+    };
+
+    # Push an alert when the instance stays unreachable through traefik (the
+    # path every user and image fetch takes) past a heal cycle, when it comes
+    # back, and when posts end in ERROR. Alerts go to a local-only Home
+    # Assistant webhook; the HA automation behind it picks the phone, so no
+    # device name lives in this repo.
+    systemd.services."${subdomain}-alert" = {
+      description = "Alert on Postiz downtime and failed posts";
+      after = [ "${subdomain}.service" ];
+      path = [
+        pkgs.curl
+        pkgs.jq
+        pkgs.podman
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        StateDirectory = "${subdomain}-alert";
+      };
+      script = # sh
+        ''
+          set -u
+          STATE=/var/lib/${subdomain}-alert
+          HOST=${fullHostName}
+
+          send() {
+            jq -n --arg title "$1" --arg message "$2" '{$title, $message}' \
+              | curl -s -m 10 -X POST -H 'Content-Type: application/json' --data @- \
+                  http://127.0.0.1:8123/api/webhook/postiz-alert >/dev/null \
+              || echo "alert webhook failed: $1"
+          }
+
+          # Two failed checks in a row (~10 min) means the heal unit could not fix it.
+          code=$(curl -sk -m 10 -o /dev/null -w '%{http_code}' \
+            --resolve "$HOST:443:127.0.0.1" "https://$HOST/")
+          fails=$(cat "$STATE/fails" 2>/dev/null || echo 0)
+          if [ "$code" -ge 200 ] && [ "$code" -lt 500 ]; then
+            [ "$fails" -ge 2 ] && send "${subdomain} is back" "$HOST answers again ($code)"
+            fails=0
+          else
+            fails=$((fails + 1))
+            [ "$fails" -eq 2 ] && send "${subdomain} is down" "$HOST has returned $code for 10 minutes"
+          fi
+          echo "$fails" > "$STATE/fails"
+
+          # Prisma stores timestamps as UTC without a zone.
+          now=$(date -u '+%F %T')
+          since=$(cat "$STATE/since" 2>/dev/null || echo "$now")
+          failed=$(podman exec ${subdomain}-postgres psql -U ${postgresUser} -d ${postgresDB} -At -c \
+            "select i.\"providerIdentifier\" from \"Post\" p
+             join \"Integration\" i on i.id = p.\"integrationId\"
+             where p.state = 'ERROR' and p.\"deletedAt\" is null and p.\"updatedAt\" > '$since'") \
+            || { echo "post query failed"; exit 0; }
+          if [ -n "$failed" ]; then
+            send "${subdomain}: posts failed" "Failed on: $(echo $failed | tr ' ' ',')"
+          fi
+          echo "$now" > "$STATE/since"
+        '';
+    };
+
+    systemd.timers."${subdomain}-alert" = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "10min";
+        OnUnitActiveSec = "5min";
+      };
     };
   };
 }
