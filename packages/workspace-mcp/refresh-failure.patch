@@ -1,0 +1,150 @@
+diff --git a/workspace-server/src/__tests__/auth/AuthManager.test.ts b/workspace-server/src/__tests__/auth/AuthManager.test.ts
+index dddaa1d..c18ec96 100644
+--- a/workspace-server/src/__tests__/auth/AuthManager.test.ts
++++ b/workspace-server/src/__tests__/auth/AuthManager.test.ts
+@@ -260,4 +260,65 @@ describe('AuthManager', () => {
+       }),
+     );
+   });
++
++  describe('refresh failures', () => {
++    let consoleErrorSpy: jest.SpyInstance;
++
++    beforeEach(() => {
++      consoleErrorSpy = jest
++        .spyOn(console, 'error')
++        .mockImplementation(() => {});
++      (OAuthCredentialStorage.loadCredentials as jest.Mock).mockResolvedValue({
++        access_token: 'expired_token',
++        refresh_token: 'valid_refresh',
++        expiry_date: Date.now() - 1000,
++        scope: 'scope1',
++      });
++    });
++
++    afterEach(() => {
++      consoleErrorSpy.mockRestore();
++    });
++
++    it('keeps saved credentials when the refresh fails temporarily', async () => {
++      (global.fetch as jest.Mock).mockResolvedValue({
++        ok: false,
++        status: 500,
++        text: async () => 'An error occurred during token refresh.',
++      });
++
++      await expect(authManager.getAuthenticatedClient()).rejects.toThrow(
++        'Token refresh failed: 500',
++      );
++      expect(OAuthCredentialStorage.clearCredentials).not.toHaveBeenCalled();
++      expect(consoleErrorSpy).toHaveBeenCalledWith(
++        expect.stringContaining('Token refresh failed: 500'),
++      );
++    });
++
++    it('keeps saved credentials when the cloud function is unreachable', async () => {
++      (global.fetch as jest.Mock).mockRejectedValue(
++        new TypeError('fetch failed'),
++      );
++
++      await expect(authManager.getAuthenticatedClient()).rejects.toThrow(
++        'fetch failed',
++      );
++      expect(OAuthCredentialStorage.clearCredentials).not.toHaveBeenCalled();
++    });
++
++    it('clears saved credentials when Google rejects the refresh token', async () => {
++      (global.fetch as jest.Mock).mockResolvedValue({
++        ok: false,
++        status: 400,
++        text: async () =>
++          '{"error":"invalid_grant","error_description":"Token has been expired or revoked."}',
++      });
++
++      await expect(authManager.getAuthenticatedClient()).rejects.toThrow(
++        'No browser available',
++      );
++      expect(OAuthCredentialStorage.clearCredentials).toHaveBeenCalled();
++    });
++  });
+ });
+diff --git a/workspace-server/src/auth/AuthManager.ts b/workspace-server/src/auth/AuthManager.ts
+index 70727cc..f047350 100644
+--- a/workspace-server/src/auth/AuthManager.ts
++++ b/workspace-server/src/auth/AuthManager.ts
+@@ -50,6 +50,30 @@ export class AuthManager {
+     );
+   }
+ 
++  /**
++   * Only a refresh token Google rejects (invalid_grant: revoked, expired or
++   * password changed) or one that is missing makes the saved login useless.
++   * Anything else (network error, cloud function 5xx) is temporary: keep the
++   * saved token and pass the error to the caller so the next call retries.
++   * Logged to stderr so the reason survives without --debug.
++   */
++  private async handleRefreshFailure(error: unknown): Promise<void> {
++    const message = error instanceof Error ? error.message : String(error);
++    console.error(`[auth] Token refresh failed: ${message}`);
++    logToFile(`Failed to refresh token: ${message}`);
++
++    const tokenRejected =
++      message.includes('invalid_grant') ||
++      message.includes('No refresh token available');
++    if (!tokenRejected) {
++      throw error;
++    }
++
++    console.error('[auth] Refresh token rejected, clearing saved credentials');
++    this.client = null;
++    await OAuthCredentialStorage.clearCredentials();
++  }
++
+   private async loadCachedCredentials(
+     client: Auth.OAuth2Client,
+   ): Promise<boolean> {
+@@ -69,6 +93,9 @@ export class AuthManager {
+         logToFile(
+           `Token cache missing required scopes: ${missingScopes.join(', ')}`,
+         );
++        console.error(
++          `[auth] Saved token lacks scopes ${missingScopes.join(', ')}, clearing it`,
++        );
+         logToFile('Removing cached token to force re-authentication...');
+         await OAuthCredentialStorage.clearCredentials();
+         return false;
+@@ -107,10 +134,7 @@ export class AuthManager {
+           await this.refreshToken();
+           logToFile('Token refreshed successfully');
+         } catch (error) {
+-          logToFile(`Failed to refresh token: ${error}`);
+-          // Clear the client and fall through to re-authenticate
+-          this.client = null;
+-          await OAuthCredentialStorage.clearCredentials();
++          await this.handleRefreshFailure(error);
+         }
+       }
+ 
+@@ -161,10 +185,7 @@ export class AuthManager {
+           await this.refreshToken();
+           logToFile('Token refreshed successfully after loading from storage');
+         } catch (error) {
+-          logToFile(`Failed to refresh loaded token: ${error}`);
+-          // Clear the client and fall through to re-authenticate
+-          this.client = null;
+-          await OAuthCredentialStorage.clearCredentials();
++          await this.handleRefreshFailure(error);
+         }
+       }
+ 
+@@ -178,8 +199,8 @@ export class AuthManager {
+     if (!shouldLaunchBrowser()) {
+       throw new Error(
+         'No browser available for authentication. ' +
+-          'Please run: node dist/headless-login.js\n' +
+-          '(from the workspace-server directory)\n' +
++          'Please run the login subcommand of this server, e.g. for the ' +
++          'mcp-proxy container: sudo podman exec -it mcp workspace-<account> login\n' +
+           'After authenticating, retry your request.',
+       );
+     }

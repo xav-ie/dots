@@ -32,9 +32,13 @@ buildNpmPackage {
 
   # tool-descriptions.patch rewords each tool's MCP description to match the
   # terms people actually search with; applied after event-location.patch.
+  # refresh-failure.patch keeps the saved login when a token refresh fails for
+  # a temporary reason (only Google's invalid_grant clears it) and logs the
+  # failure to stderr; upstream wiped the token on any refresh error.
   patches = [
     ./event-location.patch
     ./tool-descriptions.patch
+    ./refresh-failure.patch
   ];
 
   npmDepsHash = "sha256-7PbXyCrT6ICKhZyFugnYxY9hMd0NAmWNfY0BkpAxQtk=";
