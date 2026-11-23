@@ -1891,11 +1891,11 @@
     "rcsd-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793826345,
-        "narHash": "sha256-AdYYK0JESnV+2APmlfNvKYXgbj3/Iy0GrsNyx41+qGM=",
+        "lastModified": 1795554185,
+        "narHash": "sha256-Pe9n5nG4/QdTwIA3mls7xMekBn4yrh7rj40XBqH9Qtk=",
         "ref": "refs/heads/main",
-        "rev": "0c39f0b43311b754d534789eae0553a3cfeef63d",
-        "revCount": 325,
+        "rev": "672650954237153a451e7bee98a17037657b289e",
+        "revCount": 350,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/rcsd.git"
       },
@@ -1907,11 +1907,11 @@
     "rcsd-web-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793825376,
-        "narHash": "sha256-AD8QXrPDEpFB0TL9DvBYoUU+iY2SMKykVg5EZaC6fUE=",
+        "lastModified": 1795901885,
+        "narHash": "sha256-MMY2VBCUuEMgSg8Nj4NE6G1E/lPw1zaRGh1DSaH2T14=",
         "ref": "refs/heads/main",
-        "rev": "9ede89f037994af627ae23e0ffe81ab2f88f6195",
-        "revCount": 133,
+        "rev": "7dce14a51ec4c4e3fa6137cf26f15f00874a48ce",
+        "revCount": 377,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/rcsd-web.git"
       },
