@@ -696,7 +696,7 @@
               bind = [
                 (bind "${mod} + Q" (dsp "window.close()"))
                 (bind "${mod} + T" (exec "${config.programs.ghostty.package}/bin/ghostty"))
-                (bind "${mod} + SHIFT + F" (dsp ''window.float({ action = "toggle" })''))
+                (bind "${mod} + SHIFT + F" (dsp "window.fullscreen()"))
                 (bind "${mod} + F" (mkLuaInline ''
                   function()
                     hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
