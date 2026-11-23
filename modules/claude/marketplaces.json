@@ -2,6 +2,7 @@
   "plugins": [
     "context-mode@context-mode",
     "dts@outsmartly-plugins",
+    "egm@egm",
     "pts@outsmartly-plugins",
     "vtsls@claude-code-lsps",
     "vscode-langservers@claude-code-lsps",

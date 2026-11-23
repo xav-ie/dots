@@ -420,6 +420,10 @@
               repo = "anthropics/claude-plugins-official";
               src = inputs.claude-marketplace-official;
             };
+            "egm" = {
+              repo = "google/elephant-goldfish-model";
+              src = inputs.claude-marketplace-egm;
+            };
             "outsmartly-plugins" = {
               repo = "outsmartly/claude-plugins";
               src = inputs.claude-marketplace-outsmartly;
