@@ -13,8 +13,9 @@
     {
       config = lib.mkIf hmConfig.programs.claude.enable {
         environment.etc."claude-code/managed-settings.json".source = import ./_managed-settings.nix {
-          inherit inputs pkgs;
+          inherit inputs lib pkgs;
           inherit (hmConfig.home) homeDirectory;
+          inherit (hmConfig.programs.claude) marketplaces;
         };
       };
     };

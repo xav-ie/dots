@@ -20,6 +20,12 @@
             example = "anthropics/claude-plugins-official";
           };
 
+          managedHooks = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Declare the marketplace in managed settings so allowManagedHooksOnly runs its plugins' hooks modules (mods), and allowlist each plugin's loopback MCP server. Leave repo null: a managed hooks module loads only in place from a directory marketplace";
+          };
+
           src = lib.mkOption {
             type = lib.types.path;
             description = "Flake input source for the marketplace";
@@ -138,11 +144,11 @@
                 installLocation = "${config.home.homeDirectory}/.claude/plugins/marketplaces/${name}";
                 lastUpdated = "1970-01-01T00:00:00.000Z"; # Managed by Nix, not runtime updates
               }
-              # managed-settings declares mods under extraKnownMarketplaces (so
-              # allowManagedHooksOnly runs its hooks modules). Claude Code marks
-              # such an entry, replacing this symlinked file with its own copy
-              # unless the mark is already here.
-              // lib.optionalAttrs (name == "mods") { declaredByManagedSettings = true; }
+              # managed-settings declares managedHooks marketplaces under
+              # extraKnownMarketplaces (so allowManagedHooksOnly runs their
+              # hooks modules). Claude Code marks such an entry, replacing this
+              # symlinked file with its own copy unless the mark is already here.
+              // lib.optionalAttrs marketplace.managedHooks { declaredByManagedSettings = true; }
             )
             |> builtins.toJSON;
 
@@ -397,7 +403,10 @@
             # the plugin cache, which stays at version 1.0.0 across edits.
             "project-instructions".src = ./project-instructions;
             # Mods (hooks module plugins) kept in dots; see marketplaceFiles.
-            "mods".src = ./mods;
+            "mods" = {
+              managedHooks = true;
+              src = ./mods;
+            };
             "runpod" = {
               repo = "runpod/runpod-plugins-official";
               src = inputs.claude-marketplace-runpod;
