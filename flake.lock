@@ -285,6 +285,22 @@
         "type": "github"
       }
     },
+    "claude-marketplace-egm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794586103,
+        "narHash": "sha256-3okstMPgjnYzGygzsKh37O/9jl0BSkcYvjI8fgqwxLw=",
+        "owner": "google",
+        "repo": "elephant-goldfish-model",
+        "rev": "964a4f1ecd333961375c35cb37ed09364dab5e4e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "google",
+        "repo": "elephant-goldfish-model",
+        "type": "github"
+      }
+    },
     "claude-marketplace-lsps": {
       "flake": false,
       "locked": {
@@ -1982,6 +1998,7 @@
         "browser-session-mcp": "browser-session-mcp",
         "bun-demincer-src": "bun-demincer-src",
         "claude-marketplace-context-mode": "claude-marketplace-context-mode",
+        "claude-marketplace-egm": "claude-marketplace-egm",
         "claude-marketplace-lsps": "claude-marketplace-lsps",
         "claude-marketplace-official": "claude-marketplace-official",
         "claude-marketplace-osgrep": "claude-marketplace-osgrep",
