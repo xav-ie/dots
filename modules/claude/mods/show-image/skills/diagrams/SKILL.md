@@ -1,9 +1,16 @@
 ---
 name: diagrams
-description: Draw a diagram (architecture, data flow, pipeline, decision, sequence, state, entity, class, chart) and show it inline with show_image. Use whenever the person asks for a diagram, chart or visual explanation, or one would explain a design better than prose.
+description: Draw a diagram as an image (architecture with nested groups, or a diagram too large or detailed for text art) and show it inline with show_image. Use when the person asks for an image or a diagram the reply's mermaid text art can't carry; a small flowchart, sequence, state, ER or class diagram, xychart, pie or gantt goes in the reply as a mermaid block instead.
 ---
 
 # Diagrams for the terminal
+
+A small diagram goes in the reply as a ` ```mermaid ` block, which prismantis
+draws as colored text art: flowcharts, sequence, state, class and ER diagrams,
+`xychart-beta`, `pie` and `gantt`. It costs no tool call and copies as text.
+Draw an image with these steps instead when the picture needs nested groups
+(D2), more than about 12 nodes, more than 80 columns or lines (prismantis
+leaves those as code), or when the person asks for an image.
 
 1. **Decide the one question it answers.** At most about 12 nodes or messages
    and 3 groups (more is two diagrams). Labels name things in 1 to 4 words,

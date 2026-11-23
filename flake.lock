@@ -365,6 +365,22 @@
         "type": "github"
       }
     },
+    "claude-marketplace-prismantis": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794572740,
+        "narHash": "sha256-/FDrNl3tVQtJW/8AjCuKzJvNPLStpi2CtRalnZtmZvA=",
+        "owner": "NahumLitvin",
+        "repo": "prismantis",
+        "rev": "726540872066a5d29e75dcdf2757b00ed043e276",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NahumLitvin",
+        "repo": "prismantis",
+        "type": "github"
+      }
+    },
     "claude-marketplace-runpod": {
       "flake": false,
       "locked": {
@@ -1955,6 +1971,7 @@
         "claude-marketplace-osgrep": "claude-marketplace-osgrep",
         "claude-marketplace-outsmartly": "claude-marketplace-outsmartly",
         "claude-marketplace-ponytail": "claude-marketplace-ponytail",
+        "claude-marketplace-prismantis": "claude-marketplace-prismantis",
         "claude-marketplace-runpod": "claude-marketplace-runpod",
         "claude-marketplace-wakatime": "claude-marketplace-wakatime",
         "collie": "collie",
