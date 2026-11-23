@@ -15,6 +15,7 @@ let
     name = "postiz-src-patched";
     src = inputs.postiz-src;
     patches = [
+      ./mcp-release-url.patch
       ./pm2-quiet.patch
       ./pwa.patch
       ./quicktime-upload.patch
