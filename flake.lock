@@ -238,11 +238,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794536205,
-        "narHash": "sha256-wTjCaSbUQ21DneS8/WUdJ9nNuMlf3yc7hHp7xCdZKo0=",
+        "lastModified": 1795030119,
+        "narHash": "sha256-KbHpaTIYtL4+P2Eg0s8V70N34KPiiTvwj0dbDpGYxpk=",
         "owner": "xav-ie",
         "repo": "browser-session-mcp",
-        "rev": "c6b03fc500c844aaab38fd3a6cd61b93eb7a76f0",
+        "rev": "63b40e9e9d86df7645c090dcba6ae5daa8bffc55",
         "type": "github"
       },
       "original": {
