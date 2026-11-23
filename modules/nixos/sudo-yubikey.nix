@@ -12,7 +12,12 @@
 # collie or anywhere else, sudo goes straight on to the key checks.
 {
   flake.modules.nixos.praesidium =
-    { config, lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       # Only the touch-required key. NixOS defaults auth_key_file to the ssh
       # login keys, which would let the unprotected id_ed25519 sudo silently.
@@ -57,6 +62,42 @@
         done
       '';
 
+      # pam_exec hook before the local key check. The ssh-agent protocol carries
+      # no tty, so gpg-agent asks for the card PIN on its startup tty: whichever
+      # terminal last ran ssh, possibly one closed since. Point it at the
+      # terminal sudo runs in, keeping the rest of the startup environment
+      # (Wayland, D-Bus) so graphical prompts still work. Its result never
+      # decides auth.
+      pinOnSudoTty = pkgs.writeShellScript "sudo-gpg-tty" ''
+        PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.getent
+            pkgs.gnugrep
+            pkgs.gnupg
+            pkgs.gnused
+            pkgs.util-linux
+          ]
+        }
+        [ "$PAM_TYPE" = auth ] || exit 0
+        case "$PAM_TTY" in /dev/*) ;; *) exit 0 ;; esac
+        uid=$(id -u "$PAM_USER") || exit 0
+        runtime=/run/user/$uid
+        [ -S "$runtime/gnupg/S.gpg-agent" ] || exit 0
+
+        as_user() {
+          setpriv --reuid="$uid" --regid="$(id -g "$PAM_USER")" --init-groups \
+            env -i PATH="$PATH" HOME="$(getent passwd "$PAM_USER" | cut -d: -f6)" \
+            XDG_RUNTIME_DIR="$runtime" "$@"
+        }
+        mapfile -t startup < <(
+          as_user gpg-connect-agent 'getinfo std_startup_env' /bye |
+            tr -d '\000' | sed -n 's/^D //p' | grep -v '^GPG_TTY='
+        )
+        as_user env "''${startup[@]}" GPG_TTY="$PAM_TTY" \
+          gpg-connect-agent updatestartuptty /bye >/dev/null
+      '';
+
       rsshOrder = config.security.pam.services.sudo.rules.auth.rssh.order;
     in
     {
@@ -83,6 +124,15 @@
           args = [
             "quiet"
             "${waitForKey}"
+          ];
+        };
+        gpg-tty = {
+          order = rsshOrder - 150;
+          control = "optional";
+          modulePath = "${pkgs.pam}/lib/security/pam_exec.so";
+          args = [
+            "quiet"
+            "${pinOnSudoTty}"
           ];
         };
         # This machine's gpg-agent, through the caller's SSH_AUTH_SOCK. Pointing
