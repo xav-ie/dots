@@ -69,7 +69,9 @@ send({
 
 let step = 0;
 const tryParseLines = () => {
-  const lines = stdout.split("\n").filter(Boolean);
+  // Only whole lines: a long response (tools/list is tens of KB) arrives
+  // over several reads, and its unfinished end is not JSON yet.
+  const lines = stdout.split("\n").slice(0, -1).filter(Boolean);
   if (step === 0 && lines.length >= 1) {
     step = 1;
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
