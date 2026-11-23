@@ -10,8 +10,9 @@
     let
       hmConfig = config.home-manager.users.${config.defaultUser};
       managedSettings = import ./_managed-settings.nix {
-        inherit inputs pkgs;
+        inherit inputs lib pkgs;
         inherit (hmConfig.home) homeDirectory;
+        inherit (hmConfig.programs.claude) marketplaces;
       };
     in
     {
