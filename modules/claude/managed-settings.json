@@ -23,6 +23,7 @@
     "pts@outsmartly-plugins": false,
     "show-image@mods": true,
     "superpowers@claude-plugins-official": false,
+    "terminal-browser@terminal-browser": true,
     "typescript-lsp@claude-plugins-official": false,
     "vscode-langservers@claude-code-lsps": false,
     "vtsls@claude-code-lsps": false,

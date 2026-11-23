@@ -150,6 +150,7 @@ rec {
   ssh-praesidium-route = pkgs.callPackage ./ssh-praesidium-route {
     inherit cloudflared writeNuApplication;
   };
+  terminal-browser = pkgs.callPackage ./terminal-browser { };
   toggle-theme = pkgs.callPackage ./toggle-theme { inherit writeNuApplication; };
   toml-merge = pkgs.callPackage ./toml-merge { };
   tsc-filter = pkgs.callPackage ./tsc-filter { inherit writeNuApplication; };

@@ -397,6 +397,22 @@
         "type": "github"
       }
     },
+    "claude-marketplace-terminal-browser": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794610228,
+        "narHash": "sha256-9IG2KwhYizljFc98IAOzavUrmCDgImTpElnkELrPUBQ=",
+        "owner": "zenbu-labs",
+        "repo": "terminal-browser",
+        "rev": "e459febc2b74018359b21a71acf702e195bf9639",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zenbu-labs",
+        "repo": "terminal-browser",
+        "type": "github"
+      }
+    },
     "claude-marketplace-wakatime": {
       "flake": false,
       "locked": {
@@ -1973,6 +1989,7 @@
         "claude-marketplace-ponytail": "claude-marketplace-ponytail",
         "claude-marketplace-prismantis": "claude-marketplace-prismantis",
         "claude-marketplace-runpod": "claude-marketplace-runpod",
+        "claude-marketplace-terminal-browser": "claude-marketplace-terminal-browser",
         "claude-marketplace-wakatime": "claude-marketplace-wakatime",
         "collie": "collie",
         "crane": "crane",

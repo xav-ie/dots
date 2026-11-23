@@ -162,6 +162,8 @@
     claude-marketplace-prismantis.url = "github:NahumLitvin/prismantis";
     claude-marketplace-runpod.flake = false;
     claude-marketplace-runpod.url = "github:runpod/runpod-plugins-official";
+    claude-marketplace-terminal-browser.flake = false;
+    claude-marketplace-terminal-browser.url = "github:zenbu-labs/terminal-browser";
     claude-marketplace-wakatime.flake = false;
     claude-marketplace-wakatime.url = "github:wakatime/claude-code-wakatime";
 

@@ -1,0 +1,14 @@
+--- a/claude-code-plugin/hooks/register.tsx	2026-11-15 00:24:02.213909001 -0500
++++ b/claude-code-plugin/hooks/register.tsx	2026-11-15 00:24:02.267894132 -0500
+@@ -227,7 +227,10 @@
+   state.region = null
+   state.frame = null
+   state.mounted = null
+-  await post($, '/browser/close', {})
++  await post($, '/close', {})
++  state.port = null
++  state.token = null
++  state.last = null
+ }
+ 
+ async function deliverAgentText($: EngineInterface): Promise<void> {

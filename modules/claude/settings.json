@@ -15,12 +15,19 @@
   },
   "bashEditDiffEnabled": true,
   "cleanupPeriodDays": 365,
+  "editorMode": "vim",
+  "effortLevel": "medium",
+  "enabledPlugins": {
+    "egm@egm": true,
+    "prismantis@prismantis": true,
+    "show-image@mods": true,
+    "terminal-browser@terminal-browser": true
+  },
   "env": {
+    "CC_BROWSER_CELL": "9x20",
     "CLAUDE_CODE_FORCE_STRIKETHROUGH": "1",
     "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"
   },
-  "editorMode": "vim",
-  "effortLevel": "medium",
   "extraKnownMarketplaces": {
     "runpod": {
       "source": {
@@ -31,6 +38,13 @@
   },
   "permissions": {
     "defaultMode": "bypassPermissions"
+  },
+  "pluginConfigs": {
+    "terminal-browser@terminal-browser": {
+      "options": {
+        "agentTool": true
+      }
+    }
   },
   "preferredNotifChannel": "notifications_disabled",
   "prefersReducedMotion": true,
