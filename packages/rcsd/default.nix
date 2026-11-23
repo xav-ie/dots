@@ -12,7 +12,7 @@ buildGoModule (finalAttrs: {
   version = "0-unstable-${builtins.substring 0 8 src.lastModifiedDate}";
   inherit src;
 
-  vendorHash = "sha256-c0DFcF6PUGqyerOkzTMgyIpHtgj0dF+D6erVNZKi6Hs=";
+  vendorHash = "sha256-jhSw8YT7TZQ3p9ZdSDerp+5byOgxgB6sW2yR3eIlCNU=";
   subPackages = [ "." ];
   env.CGO_ENABLED = 0;
   ldflags = [
