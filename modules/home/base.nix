@@ -147,6 +147,7 @@
               pgpod
               pr-summary
               searcher
+              terminal-browser # browser pane for the terminal-browser mod
               toggle-theme
               tsc-filter
               uair-toggle-and-notify
@@ -177,6 +178,7 @@
             # increase history file size (default is 500)
             HISTFILESIZE = 100000;
             PATH = "$HOME/.local/bin:$HOME/.config/scripts:$HOME/.npm/bin:$PATH";
+            TERMINAL_BROWSER_NO_TELEMETRY = "1";
           };
         };
         xdg.enable = true;

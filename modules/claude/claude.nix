@@ -241,6 +241,15 @@
                   > "$out/.claude-plugin/marketplace.json"
               '';
 
+          # Closing the pane only hid the browser and kept polling the bridge,
+          # so neither ever exited; it now stops both. Kept off
+          # marketplace.src so findInputName still resolves the raw input.
+          patchedTerminalBrowser = pkgs.applyPatches {
+            name = "terminal-browser-patched";
+            src = inputs.claude-marketplace-terminal-browser;
+            patches = [ ./terminal-browser-close-stops-bridge.patch ];
+          };
+
           # Generate home.file entries for marketplace directories
           marketplaceFiles = lib.mapAttrs' (name: marketplace: {
             name = ".claude/plugins/marketplaces/${name}";
@@ -252,6 +261,8 @@
                   patchedContextMode
                 else if name == "prismantis" then
                   prismantisMarketplace
+                else if name == "terminal-browser" then
+                  patchedTerminalBrowser
                 # Linked to the working tree, not copied, so a mod edit loads
                 # with /reload-plugins and no switch.
                 else if name == "mods" then
@@ -443,6 +454,12 @@
             "runpod" = {
               repo = "runpod/runpod-plugins-official";
               src = inputs.claude-marketplace-runpod;
+            };
+            # Mod: a Chromium pane beside the chat; needs the terminal-browser
+            # package on PATH.
+            "terminal-browser" = {
+              managedHooks = true;
+              src = inputs.claude-marketplace-terminal-browser;
             };
           };
 
