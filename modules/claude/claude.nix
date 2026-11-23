@@ -215,6 +215,32 @@
               ];
           };
 
+          # prismantis' marketplace installs its plugin from a release archive,
+          # a cache copy allowManagedHooksOnly won't run (a managed hooks module
+          # loads only in place from its marketplace folder). Unpack the archive
+          # its marketplace.json pins into the marketplace and point the entry
+          # there. Kept off marketplace.src so findInputName still resolves the
+          # raw input.
+          prismantisMarketplace =
+            let
+              src = inputs.claude-marketplace-prismantis;
+              plugin = lib.head (lib.importJSON "${src}/.claude-plugin/marketplace.json").plugins;
+              archive = pkgs.fetchurl { inherit (plugin.source) url sha256; };
+            in
+            pkgs.runCommand "claude-marketplace-prismantis-local"
+              {
+                nativeBuildInputs = [
+                  pkgs.jq
+                  pkgs.unzip
+                ];
+              }
+              ''
+                cp -r --no-preserve=mode,ownership ${src} "$out"
+                unzip -q ${archive} -d "$out/release"
+                jq '.plugins |= map(.source = "./release")' ${src}/.claude-plugin/marketplace.json \
+                  > "$out/.claude-plugin/marketplace.json"
+              '';
+
           # Generate home.file entries for marketplace directories
           marketplaceFiles = lib.mapAttrs' (name: marketplace: {
             name = ".claude/plugins/marketplaces/${name}";
@@ -224,6 +250,8 @@
                   stripPluginHooks name marketplace.src
                 else if name == "context-mode" then
                   patchedContextMode
+                else if name == "prismantis" then
+                  prismantisMarketplace
                 # Linked to the working tree, not copied, so a mod edit loads
                 # with /reload-plugins and no switch.
                 else if name == "mods" then
@@ -406,6 +434,11 @@
             "mods" = {
               managedHooks = true;
               src = ./mods;
+            };
+            # Mod: themed markdown, Mermaid and tool rows in replies.
+            "prismantis" = {
+              managedHooks = true;
+              src = inputs.claude-marketplace-prismantis;
             };
             "runpod" = {
               repo = "runpod/runpod-plugins-official";
