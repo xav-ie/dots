@@ -62,7 +62,14 @@ def write-at [file: path, offset: int, data: binary] {
 
 # Shift a u32 file offset at `pos` of `buf` (written to `file` at `base + pos`)
 # when it points at or past `boundary`.
-def shift-u32 [file: path, buf: binary, base: int, pos: int, boundary: int, delta: int] {
+def shift-u32 [
+  file: path
+  buf: binary
+  base: int
+  pos: int
+  boundary: int
+  delta: int
+] {
   let v = u32 $buf $pos
   if $v >= $boundary { write-at $file ($base + $pos) (pack-u32 ($v + $delta)) }
 }
@@ -88,14 +95,29 @@ def macho-layout [buf: binary, section_off: int]: nothing -> record {
     $pos += u32 $buf ($pos + 4)
   }
   if $seg < 0 { error make {msg: "no Mach-O section holds the Bun payload"} }
-  {seg: $seg, sect: $sect, end: ((u64 $buf ($seg + 40)) + (u64 $buf ($seg + 48)))}
+  {
+    seg: $seg
+    sect: $sect
+    end: ((u64 $buf ($seg + 40)) + (u64 $buf ($seg + 48)))
+  }
 }
 
-def macho-grow [file: path, head: binary, layout: record, size: int, boundary: int, delta: int] {
+def macho-grow [
+  file: path
+  head: binary
+  layout: record
+  size: int
+  boundary: int
+  delta: int
+] {
   write-at $file ($layout.sect + 40) (pack-u64 $size)
   if $delta == 0 { return }
   for field in [32 48] {
-    write-at $file ($layout.seg + $field) (pack-u64 ((u64 $head ($layout.seg + $field)) + $delta))
+    (write-at
+      $file
+      ($layout.seg + $field)
+      (pack-u64 ((u64 $head ($layout.seg + $field)) + $delta))
+    )
   }
   let ncmds = u32 $head 16
   mut pos = 32
@@ -103,19 +125,37 @@ def macho-grow [file: path, head: binary, layout: record, size: int, boundary: i
     let cmd = u32 $head $pos
     if $cmd == 0x19 and (u64 $head ($pos + 40)) >= $boundary {
       for field in [24 40] {
-        write-at $file ($pos + $field) (pack-u64 ((u64 $head ($pos + $field)) + $delta))
+        (write-at
+          $file
+          ($pos + $field)
+          (pack-u64 ((u64 $head ($pos + $field)) + $delta))
+        )
       }
     } else if $cmd == 0x2 {
       # LC_SYMTAB: symoff, stroff
       for field in [8 16] { shift-u32 $file $head 0 ($pos + $field) $boundary $delta }
     } else if $cmd == 0xb {
       # LC_DYSYMTAB: tocoff, modtaboff, extrefsymoff, indirectsymoff, extreloff, locreloff
-      for field in [32 40 48 56 64 72] { shift-u32 $file $head 0 ($pos + $field) $boundary $delta }
+      for field in [
+        32
+        40
+        48
+        56
+        64
+        72
+      ] { shift-u32 $file $head 0 ($pos + $field) $boundary $delta }
     } else if $cmd in [0x1d 0x26 0x29 0x80000033 0x80000034] {
       # linkedit_data_command: code signature, function starts, data in code,
       # exports trie, chained fixups
       shift-u32 $file $head 0 ($pos + 8) $boundary $delta
-    } else if $cmd not-in [0x19 0xe 0xc 0x1b 0x32 0x80000028] {
+    } else if $cmd not-in [
+      0x19
+      0xe
+      0xc
+      0x1b
+      0x32
+      0x80000028
+    ] {
       # Anything else may carry a file offset this does not know to shift.
       error make {msg: $"unhandled Mach-O load command ($cmd)"}
     }
@@ -142,10 +182,21 @@ def elf-layout [buf: binary, section_off: int]: nothing -> record {
   if (u64 $buf ($seg + 32)) != (u64 $buf ($seg + 40)) {
     error make {msg: "the Bun payload's PT_LOAD has a bss tail"}
   }
-  {seg: $seg, end: ((u64 $buf ($seg + 8)) + (u64 $buf ($seg + 32)))}
+  {
+    seg: $seg
+    end: ((u64 $buf ($seg + 8)) + (u64 $buf ($seg + 32)))
+  }
 }
 
-def elf-grow [file: path, buf: binary, layout: record, section_off: int, size: int, boundary: int, delta: int] {
+def elf-grow [
+  file: path
+  buf: binary
+  layout: record
+  section_off: int
+  size: int
+  boundary: int
+  delta: int
+] {
   let phoff = u64 $buf 32
   let phnum = $buf | bytes at 56..<58 | into int --endian little
   let shoff = u64 $buf 40
@@ -169,7 +220,11 @@ def elf-grow [file: path, buf: binary, layout: record, section_off: int, size: i
 
   write-at $file 40 (pack-u64 $new_shoff)
   for field in [32 40] {
-    write-at $file ($layout.seg + $field) (pack-u64 ((u64 $buf ($layout.seg + $field)) + $delta))
+    (write-at
+      $file
+      ($layout.seg + $field)
+      (pack-u64 ((u64 $buf ($layout.seg + $field)) + $delta))
+    )
   }
   for i in 0..<$phnum {
     let p = $phoff + $i * 56
@@ -278,10 +333,21 @@ def main [
   ^tail -c $"+($layout.end + 1)" $original o>> $output
   chmod u+w $output
 
-  write-at $output $section_off (pack-u64 ($new_byte_count + $OFFSETS_SIZE + ($TRAILER | bytes length)))
+  (write-at
+    $output
+    $section_off
+    (pack-u64 ($new_byte_count + $OFFSETS_SIZE + ($TRAILER | bytes length)))
+  )
   for r in $repoints {
     let entry_pos = $table_start + $r.index * $MODULE_STRUCT_SIZE
-    write-at $output ($entry_pos + 8) ([(pack-u32 $r.off) (pack-u32 $r.len)] | bytes collect)
+    (write-at
+      $output
+      ($entry_pos + 8)
+      ([
+        (pack-u32 $r.off)
+        (pack-u32 $r.len)
+      ] | bytes collect)
+    )
     write-at $output ($entry_pos + 24) (0 | into binary) # bytecode offset + length
   }
 

@@ -185,7 +185,9 @@ def locked [body: closure] {
   for _ in 1..100 {
     if (^/bin/mkdir $LOCK | complete | get exit_code) == 0 { break }
     # The lock may vanish between the mkdir and this check.
-    try { if ((date now) - (ls -D $LOCK | get 0.modified)) > 5sec { rm -rf $LOCK } }
+    try {
+      if ((date now) - (ls -D $LOCK | get 0.modified)) > 5sec { rm -rf $LOCK }
+    }
     sleep 50ms
   }
   try { do $body } catch {|e| print -e $"wifi: ($e.msg)" }

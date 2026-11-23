@@ -19,7 +19,11 @@ let PLUGIN_DIR = "plugins"
 # build changes; the plugins draw them afresh on their next update.
 let os_build = ^/usr/bin/sw_vers -buildVersion | str trim
 let build_stamp = $"($env.HOME)/.cache/sketchybar/os-build"
-if (try { open --raw $build_stamp | str trim } catch { "" }) != $os_build {
+if (try {
+  open --raw $build_stamp | str trim
+} catch {
+  ""
+}) != $os_build {
   let renders = (glob $"($env.HOME)/.cache/sketchybar/**/*.png") ++ (glob $"($env.HOME)/.cache/virtual-headset/bar-*.png")
   for f in $renders { rm --force $f }
   mkdir ($build_stamp | path dirname)
@@ -210,7 +214,11 @@ sb-cluster battery right 36 0 (
   $"sketchybar-hover --plugin ($PLUGIN_DIR)/battery_icon.nu"
 ) [battery_change mouse.entered mouse.exited] (
   $"sketchybar-hover --plugin ($PLUGIN_DIR)/battery.nu"
-) [battery_change mouse.entered mouse.exited] --label-extra [(panel-click battery battery_icon)] --icon-extra [(panel-click battery battery_icon)]
+) [battery_change mouse.entered mouse.exited] --label-extra [
+  (panel-click battery battery_icon)
+] --icon-extra [
+  (panel-click battery battery_icon)
+]
 
 # wifi — single icon (sb-icon-item). Native icon rendered by `sketchybar-icons`
 # (SF Symbol -> PNG via CoreWLAN signal). `wifi_change` is emitted by the
