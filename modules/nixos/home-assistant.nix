@@ -118,6 +118,10 @@
               ++ [
                 "apple_tv"
                 "esphome"
+                "google"
+                "google_drive"
+                "google_health"
+                "google_tasks"
                 "govee_light_local"
                 # Connect ZBT-1 dongle (Zigbee/Thread radio + firmware updates)
                 "homeassistant_sky_connect"
