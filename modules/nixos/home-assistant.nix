@@ -43,6 +43,7 @@
             enable = true;
             package = home-assistant-custom;
             mediaDir = "/media/hass";
+            customLovelaceModules = [ pkgs.home-assistant-custom-lovelace-modules.apexcharts-card ];
 
             config = {
               # You first need to make sure there is at least empty
