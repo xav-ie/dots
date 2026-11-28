@@ -35,6 +35,7 @@
     herdr.url = "github:xav-ie/herdr/nushell-completions";
     herdr.inputs.nixpkgs.follows = "nixpkgs-bleeding";
     herdr.inputs.rust-overlay.follows = "rust-overlay";
+    herdr-oil.url = "github:xav-ie/herdr-oil";
     home-manager.url = "github:nix-community/home-manager";
     hyprland.url = "git+https://github.com/hyprwm/Hyprland?submodules=1";
     # xdph pulls its own hyprgraphics, which duplicates the one hyprland already
