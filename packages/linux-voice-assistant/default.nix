@@ -61,6 +61,10 @@ ps.buildPythonApplication rec {
     hash = "sha256-n/d5+hwivoInpjrx5Wnv7WGPnyH9xmXFLD4Nvdc3M5A=";
   };
 
+  # A run where Home Assistant matched no command ("Sorry, I couldn't
+  # understand that") ends without speaking: nearly always a false wake.
+  patches = [ ./quiet-no-match.patch ];
+
   # Wake words, sounds and version.txt live at the repo root, beside the module.
   postPatch = ''
     echo ${version} > version.txt
