@@ -182,6 +182,7 @@
           pkgs.gawk
           pkgs.git
           pkgs.gnugrep
+          pkgs.gnupg
           pkgs.gnused
           pkgs.jq
           pkgs.nodejs_24
@@ -197,6 +198,12 @@
             # Fail instead of prompting when the SSH key is locked.
             export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15"
             export GIT_TERMINAL_PROMPT=0
+            # gpg-agent, the SSH agent, asks for a locked key's passphrase
+            # itself, past BatchMode; ssh remotes wait until a key is unlocked.
+            ssh_unlocked=false
+            if gpg-connect-agent 'keyinfo --ssh-list' /bye 2>/dev/null | awk '$7 == "1" { f = 1 } END { exit !f }'; then
+              ssh_unlocked=true
+            fi
 
             is_bare() {
               [ "$(git -C "$1" rev-parse --is-bare-repository 2>/dev/null)" = true ]
@@ -209,7 +216,8 @@
             upstream() {
               local d="$1" common head def wt
               common="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir)"
-              if [ -z "$(find "$common/FETCH_HEAD" -mmin -1440 2>/dev/null)" ]; then
+              if [ -z "$(find "$common/FETCH_HEAD" -mmin -1440 2>/dev/null)" ] &&
+                { $ssh_unlocked || ! git -C "$d" remote get-url origin | grep -qE '^(ssh://|[^/:]+@[^/:]+:)'; }; then
                 timeout 180 git -C "$d" fetch --quiet --prune origin || echo "fetch failed: $d" >&2
                 timeout 60 git -C "$d" remote set-head origin --auto >/dev/null 2>&1 || true
               fi
