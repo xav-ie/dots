@@ -24,6 +24,10 @@
       '';
     in
     {
+      # logind grants /dev/snd only to the active seat, so without the audio
+      # group PipeWire (lingering) has no mic until a graphical login.
+      users.users.${config.defaultUser}.extraGroups = [ "audio" ];
+
       systemd.user.services.linux-voice-assistant = {
         description = "Home Assistant voice satellite";
         wantedBy = [ "default.target" ];
@@ -46,7 +50,7 @@
           ];
           StateDirectory = "linux-voice-assistant";
           Restart = "on-failure";
-          # At login PipeWire publishes the default source a few seconds late;
+          # At startup PipeWire publishes the default source a few seconds late;
           # the 100ms default burns the start limit before it appears.
           RestartSec = 5;
         };
