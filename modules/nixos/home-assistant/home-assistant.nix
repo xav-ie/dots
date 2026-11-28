@@ -8,6 +8,14 @@
     }:
     let
       home-assistant-custom = pkgs.home-assistant.override {
+        # ZHA's radio thread survives a setup cancelled mid-connect, and the
+        # interpreter waited on it at exit, so stopping Home Assistant within
+        # seconds of a start hung until systemd killed it 90 s later.
+        packageOverrides = _: super: {
+          bellows = super.bellows.overridePythonAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./bellows-daemon-thread.patch ];
+          });
+        };
         extraPackages =
           ps: with ps; [
             getmac
