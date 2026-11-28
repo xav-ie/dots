@@ -5,23 +5,22 @@
   flake.modules.nixos.praesidium =
     { config, pkgs, ... }:
     let
-      # "Computer"/"Computah" (openWakeWord), from the MIT-licensed community collection.
-      computer = pkgs.runCommand "wake-word-computer" { } ''
+      # openWakeWord "Computah" v5 (github.com/xav-ie/computah-wakeword, published
+      # at huggingface.co/xav-ie/computah, CC BY 4.0): no false wakes in 24 h of
+      # benchmark audio at its manifest's 0.95 cutoff, none on "computer", and
+      # 14 of 16 real held-out takes caught.
+      computahFile =
+        name: hash:
+        pkgs.fetchurl {
+          url = "https://huggingface.co/xav-ie/computah/resolve/7cf2661a6d336b3a5d82b314d847253715bcd99c/model/${name}";
+          inherit hash;
+        };
+      # The satellite names the model after its .tflite and the active wake
+      # word after its .json; the two must match or it is dropped.
+      computah = pkgs.runCommand "wake-word-computah" { } ''
         mkdir $out
-        cp ${
-          pkgs.fetchurl {
-            url = "https://raw.githubusercontent.com/fwartner/home-assistant-wakewords-collection/8bcd2f20bb7b76c351b2eff871fa1ce873fe9be2/en/computer/computer_v2.tflite";
-            hash = "sha256-QR2zZJVb97ehOlDXMqi1nBKeL74TClT56zwgyhg7xNA=";
-          }
-        } $out/computer.tflite
-        cat > $out/computer.json <<'JSON'
-        {
-          "type": "openWakeWord",
-          "wake_word": "Computah",
-          "model": "computer.tflite",
-          "openWakeWord": { "probability_cutoff": 0.7 }
-        }
-        JSON
+        cp ${computahFile "computah.tflite" "sha256-4zyjxHExpzFO2G//ZEcN4e0Vi23S/5ptUgoAu81pa+I="} $out/computah.tflite
+        cp ${computahFile "computah.json" "sha256-ADnFGeL8jLML75fcbFkN+zjpJ+VWMP55MnV5xlhLnwU="} $out/computah.json
       '';
     in
     {
@@ -40,8 +39,8 @@
             "--name ${config.networking.hostName}"
             "--host 127.0.0.1"
             "--disable-peripheral-api"
-            "--wake-word-dir ${computer}"
-            "--wake-model computer"
+            "--wake-word-dir ${computah}"
+            "--wake-model computah"
             "--preferences-file %S/linux-voice-assistant/preferences.json"
             "--download-dir %S/linux-voice-assistant/local"
           ];
