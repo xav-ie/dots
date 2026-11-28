@@ -10,7 +10,8 @@
       name = "embed-server";
       containerPort = 8080;
       # harrier-oss-v1-0.6b (Qwen3, last-token pooling) at q8_0, which halves
-      # the weights (~0.55 GB less VRAM) so scribe fits on the same GPU. The GGUF
+      # the weights. It runs on the CPU, leaving the GPU to scribe's models: on
+      # the GPU it held ~1.5 GB, most of it CUDA buffers rather than weights. The GGUF
       # carries pooling_type=last and add_eos_token, matching the HF tokenizer's
       # trailing <|endoftext|>; validated against sentence-transformers with
       # ~/Projects/snippet-evals/validate_embed_server.py (cosine >= 0.998).
@@ -23,7 +24,7 @@
     {
       options.services.embed-server = {
         enable =
-          lib.mkEnableOption "OpenAI-compatible embedding server for tool search (llama.cpp, CUDA)"
+          lib.mkEnableOption "OpenAI-compatible embedding server for tool search (llama.cpp, CPU)"
           // {
             default = true;
           };
@@ -36,17 +37,15 @@
       };
 
       config = lib.mkIf cfg.enable {
-        hardware.nvidia-container-toolkit.enable = true;
-
         virtualisation.podman.enable = true;
 
         virtualisation.oci-containers.containers.${name} = {
           autoStart = true;
-          image = "ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:7494bfc7b553ee14c5c21e1212b52aecbea76db5562168f39f8bdf66250976af";
+          # server-b11176, linux/amd64.
+          image = "ghcr.io/ggml-org/llama.cpp:server@sha256:b74a168a10b13129ce8973582a5c699fadecde45945a8b8b004b79e34f4ff1ab";
           ports = [ "127.0.0.1:${cfg.port |> toString}:${containerPort |> toString}" ];
           volumes = [ "${stateDir}:/models" ];
           extraOptions = [
-            "--device=nvidia.com/gpu=all"
             "--security-opt=label=disable"
             # The first healthcheck fires while the model is still loading,
             # so a live llama-server process counts as healthy.
@@ -65,11 +64,9 @@
             "0.0.0.0"
             "--port"
             (containerPort |> toString)
-            "-ngl"
-            "99"
             # 1 slot x 1024 tokens; the longest catalogue doc is ~630 tokens. Queries
-            # take ~6 ms, so one slot rarely queues; a query arriving mid catalogue
-            # re-embed (~6 s) waits for it. Embeddings need a whole input in one ubatch.
+            # take ~35 ms, so one slot rarely queues; a query arriving mid catalogue
+            # re-embed (~1 min) waits for it. Embeddings need a whole input in one ubatch.
             "-c"
             "1024"
             "-np"
@@ -83,7 +80,7 @@
 
         systemd.tmpfiles.rules = [ "d ${stateDir} 0755 root root -" ];
 
-        # First start pulls the multi-GB CUDA image and the model.
+        # First start pulls the image and the model.
         systemd.services."podman-${name}".serviceConfig.TimeoutStartSec = lib.mkForce "30min";
       };
     };
