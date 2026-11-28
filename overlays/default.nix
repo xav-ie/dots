@@ -362,15 +362,7 @@ in
       });
       neverest = inputs.neverest.packages.${final.stdenv.hostPlatform.system}.default;
       zjstatus = inputs.zjstatus.packages.${final.stdenv.hostPlatform.system}.default;
-      atuin = inputs.atuin.packages.${final.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-        # PR #3529 (forward the terminal's pixel size to the child pty), rebased
-        # onto upstream main. Vendored rather than fetched from the PR's .patch
-        # URL: that URL always serves the PR's current state, so it silently
-        # stops applying whenever the branch is force-pushed or main moves.
-        # Regenerate with `git format-patch upstream/main..rebase/3529` in
-        # ~/Projects/atuin; drop it once the PR merges.
-        patches = (old.patches or [ ]) ++ [ ./atuin-pty-proxy-pixel-size.patch ];
-      });
+      atuin = inputs.atuin.packages.${final.stdenv.hostPlatform.system}.default;
 
       voquill =
         let

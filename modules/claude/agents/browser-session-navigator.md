@@ -210,11 +210,16 @@ and got back without patching `fetch`; credential headers and keys are masked.
 **Page speed** — `measure_page({ sessionId, url? })` reloads (or loads `url`) and
 reports server response, first and largest paint, layout shift, blocking
 time and bytes by type and host, rated good / needs improvement / poor, in
-the session's device and throttling (`set_emulation`). Use it instead of
+the session's device and throttling (`configure_session`). Use it instead of
 hand-built PerformanceObserver code.
 
-**Stealth** — `set_stealth({ sessionId, enabled })`, `get_stealth({ sessionId })`.
-Leave stealth as-is unless a site is tripping bot gates.
+**Session settings** — `configure_session({ sessionId })` reads stealth,
+humanize, throttling and init scripts; pass any of `stealth`, `humanize`,
+`cpuThrottlingRate`, `network`, `addInitScripts` or `removeInitScripts` to
+change just those. Leave stealth as-is unless a site is tripping bot gates.
+Input is humanized by default (a curved cursor path, a typing rhythm, wheel
+scrolling), so a click takes about half a second; open the session with
+`humanize: false` only when speed matters and the site has no bot detection.
 
 **Human takeover** (needs the `takeover` daemon) — see below.
 
