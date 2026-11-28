@@ -14,8 +14,16 @@ const SOURCE = "herdr-space-headers"
 const SPLIT_MARK = "◫"
 
 def tag-agents [ttl_ms: int] {
+  let workspaces = herdr workspace list | complete
+  if $workspaces.exit_code != 0 {
+    # No herdr server yet (before login, or between restarts) is routine.
+    if ($workspaces.stderr | str contains "server_not_running") { return }
+    print -e $workspaces.stderr
+    return
+  }
+
   let labels = (
-    herdr workspace list
+    $workspaces.stdout
     | from json
     | get result.workspaces
     | reduce -f {} {|w, acc| $acc | insert $w.workspace_id $w.label }
