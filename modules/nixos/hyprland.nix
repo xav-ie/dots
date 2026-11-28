@@ -2,7 +2,6 @@
   flake.modules.nixos.linux =
     {
       config,
-      inputs,
       lib,
       pkgs,
       ...
@@ -24,7 +23,7 @@
         (lib.mkIf hyprlandEnabled {
           programs.hyprland = {
             enable = true;
-            package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+            package = pkgs.hyprland;
           };
         })
 

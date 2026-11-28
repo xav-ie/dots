@@ -373,6 +373,17 @@ in
           ./herdr-zoom-arrows.patch
         ];
       });
+      # Setting the primary selection while the pointer is over a window
+      # without a primary selection device (any XWayland window, such as
+      # Ghostty) made Hyprland drop the selection without cancelling it: pastes
+      # found nothing and every `wl-copy --primary` waited forever. Keep the
+      # selection, as the clipboard path does, until a capable window gets
+      # pointer focus.
+      hyprland =
+        inputs.hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland.overrideAttrs
+          (old: {
+            patches = (old.patches or [ ]) ++ [ ./hyprland-keep-primary-selection.patch ];
+          });
       neverest = inputs.neverest.packages.${final.stdenv.hostPlatform.system}.default;
       zjstatus = inputs.zjstatus.packages.${final.stdenv.hostPlatform.system}.default;
       atuin = inputs.atuin.packages.${final.stdenv.hostPlatform.system}.default;
