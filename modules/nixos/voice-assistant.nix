@@ -46,6 +46,9 @@
           ];
           StateDirectory = "linux-voice-assistant";
           Restart = "on-failure";
+          # At login PipeWire publishes the default source a few seconds late;
+          # the 100ms default burns the start limit before it appears.
+          RestartSec = 5;
         };
       };
     };
