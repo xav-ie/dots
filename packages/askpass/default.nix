@@ -8,6 +8,7 @@
   wrapGAppsHook3,
   gobject-introspection,
   gjs,
+  ags-bundle,
   agsPackages,
   at-computer,
   writeShellScript,
@@ -58,7 +59,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
   ];
 
   # On GI_TYPELIB_PATH at runtime via the gobject-introspection setup hook.
@@ -71,7 +72,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle app.ts $out/bin/askpass
+    ags-bundle app.ts $out/bin/askpass
     runHook postInstall
   '';
 

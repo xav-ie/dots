@@ -1,6 +1,9 @@
 {
   description = "Xavier's NixOS";
   inputs = {
+    ags-bundle.url = "github:xav-ie/ags-bundle";
+    ags-bundle.inputs.ags.follows = "ags";
+    ags-bundle.inputs.nixpkgs.follows = "nixpkgs";
     ags.url = "github:aylur/ags";
     ags.inputs.astal.follows = "astal";
     ags.inputs.nixpkgs.follows = "nixpkgs";
@@ -43,6 +46,7 @@
     morlana.url = "github:ryanccn/morlana";
     morrow.url = "git+ssh://git@github.com/xav-ie/morrow";
     morrow.inputs.nixpkgs.follows = "nixpkgs";
+    morrow.inputs.ags-bundle.follows = "ags-bundle";
     morrow.inputs.ags.follows = "ags";
     morrow.inputs.treefmt-nix.follows = "treefmt-nix";
     neverest.url = "github:pimalaya/neverest";
@@ -79,6 +83,7 @@
     scribe.inputs.nixpkgs.follows = "nixpkgs";
     scribe-desktop.url = "git+ssh://git@github.com/xav-ie/scribe-desktop";
     scribe-desktop.inputs.nixpkgs.follows = "nixpkgs";
+    scribe-desktop.inputs.ags-bundle.follows = "ags-bundle";
     scribe-desktop.inputs.ags.follows = "ags";
     # Main flake has no inputs; dev/ holds its pinned nixpkgs.
     screenshare-ui.url = "git+ssh://git@github.com/xav-ie/screenshare-ui";
@@ -246,6 +251,7 @@
     virtual-headset.inputs.nuenv.follows = "nuenv";
     virtual-headset.inputs.systems.follows = "systems";
     virtual-headset.inputs.treefmt-nix.follows = "treefmt-nix";
+    virtual-headset.inputs.ags-bundle.follows = "ags-bundle";
     virtual-headset.inputs.ags.follows = "ags";
     virtual-headset.inputs.bar-panels.follows = "bar-panels";
     virtual-headset.inputs.nix-darwin.follows = "nix-darwin";

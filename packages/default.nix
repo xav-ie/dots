@@ -7,6 +7,8 @@
   # Platform flags passed from caller to avoid pkgs.stdenv access here
   isDarwin ? pkgs.stdenv.hostPlatform.isDarwin,
   isLinux ? pkgs.stdenv.hostPlatform.isLinux,
+  # Bundler the AGS apps build with (inputs.ags-bundle); null on darwin.
+  ags-bundle ? null,
   # ags package set (inputs.ags.packages.<system>); null on darwin, unused there.
   agsPackages ? null,
   # virtual-headset mute control CLI (inputs.virtual-headset); linux-only, used
@@ -194,15 +196,16 @@ rec {
 // (optionalAttrs isLinux rec {
   inherit at-computer;
   askpass = pkgs.callPackage ./askpass {
-    inherit agsPackages at-computer;
+    inherit ags-bundle agsPackages at-computer;
     fontName = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "sans";
   };
   yubikey-touch-popup = pkgs.callPackage ./yubikey-touch-popup {
-    inherit agsPackages;
+    inherit ags-bundle agsPackages;
     fontName = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "sans";
   };
   bar = pkgs.callPackage ./bar {
     inherit
+      ags-bundle
       agsPackages
       notification-center
       pickers
@@ -230,12 +233,12 @@ rec {
     monoFont = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "mono";
   };
   notification-center = pkgs.callPackage ./notification-center {
-    inherit agsPackages;
+    inherit ags-bundle agsPackages;
     fontName = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "sans";
   };
   openrgb-appimage = pkgs.callPackage ./openrgb-appimage { };
   pickers = pkgs.callPackage ./pickers {
-    inherit agsPackages;
+    inherit ags-bundle agsPackages;
     fontName = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "sans";
   };
   pinentry-auto = pkgs.callPackage ./pinentry-auto { };
@@ -244,7 +247,7 @@ rec {
   record = pkgs.callPackage ./record { };
   record-section = pkgs.callPackage ./record-section { };
   screencast-border = pkgs.callPackage ./screencast-border {
-    inherit agsPackages;
+    inherit ags-bundle agsPackages;
     fontName = (import ../modules/_lib/fonts.nix { inherit pkgs; }).fonts.name "sans";
   };
   # Built upstream in the scribe flake; override only the font.
