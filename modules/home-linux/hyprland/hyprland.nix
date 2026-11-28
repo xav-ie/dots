@@ -362,7 +362,9 @@
               ''
             }";
           };
-          Install.WantedBy = [ "graphical-session.target" ];
+          # Wanted by hypridle, not graphical-session.target: a target orders
+          # itself after what it wants, and hypridle runs after the target.
+          Install.WantedBy = [ "hypridle.service" ];
         };
 
         wayland.windowManager.hyprland =
