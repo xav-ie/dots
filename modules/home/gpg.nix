@@ -7,7 +7,7 @@
       ...
     }:
     let
-      inherit (pkgs.stdenv) isLinux;
+      inherit (pkgs.stdenv.hostPlatform) isLinux;
 
       # Prime the agent cache for both commit-signing keys (personal, work) and
       # the ssh key gpg-agent serves for git pushes. Run from a terminal you

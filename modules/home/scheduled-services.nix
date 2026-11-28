@@ -83,7 +83,7 @@
 
       enabledServices = cfg |> lib.filterAttrs (_: svc: svc.enable);
 
-      inherit (pkgs.stdenv) isLinux isDarwin;
+      inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
 
       # Convert calendar string to launchd StartCalendarInterval
       mkLaunchdInterval =
