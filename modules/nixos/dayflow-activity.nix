@@ -20,8 +20,11 @@
           curl
           jq
           openssh
+          config.services.tailscale.package
         ];
         text = ''
+          # nox asleep or off the tailnet is routine; skip quietly.
+          tailscale status --json | jq -e '.Peer[] | select(.HostName == "nox") | .Online' >/dev/null || exit 0
           last="$STATE_DIRECTORY/last"
           card=$(ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o ConnectTimeout=10 \
             -i ${userHome}/.ssh/id_ed25519 nox \
