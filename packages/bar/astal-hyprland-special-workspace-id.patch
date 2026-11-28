@@ -1,0 +1,11 @@
+--- a/src/monitor.vala
++++ b/src/monitor.vala
+@@ -63,7 +63,7 @@
+         }
+ 
+         active_workspace = hyprland.get_workspace((int)obj.get_object_member("activeWorkspace").get_int_member("id"));
+-        special_workspace = hyprland.get_workspace((int)obj.get_object_member("specialWorkspace").get_int_member("id"));
++        special_workspace = hyprland.get_workspace((int)obj.get_object_member("specialWorkspace").get_int_member_with_default("id", 0));
+     }
+ 
+     public void focus() {

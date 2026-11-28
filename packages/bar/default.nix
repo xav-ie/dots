@@ -56,7 +56,12 @@ stdenv.mkDerivation {
     agsPackages.wireplumber
     agsPackages.bluetooth
     agsPackages.tray
-    agsPackages.hyprland
+    # Hyprland 0.56 drops specialWorkspace.id while none is open, and every
+    # monitor sync logs a Json-CRITICAL reading it. Drop once Aylur/astal#492
+    # is fixed.
+    (agsPackages.hyprland.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./astal-hyprland-special-workspace-id.patch ];
+    }))
     agsPackages.mpris
   ];
 
