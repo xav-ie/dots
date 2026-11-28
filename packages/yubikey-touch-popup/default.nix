@@ -6,6 +6,7 @@
   wrapGAppsHook3,
   gobject-introspection,
   gjs,
+  ags-bundle,
   agsPackages,
   # System UI font, threaded in from lib/fonts.nix (@FONT@ in style.scss).
   fontName,
@@ -21,7 +22,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
   ];
 
   # On GI_TYPELIB_PATH at runtime via the gobject-introspection setup hook.
@@ -34,7 +35,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle app.ts $out/bin/yubikey-touch-popup
+    ags-bundle app.ts $out/bin/yubikey-touch-popup
     runHook postInstall
   '';
 

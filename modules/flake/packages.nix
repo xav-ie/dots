@@ -26,6 +26,8 @@
       packages = import (inputs.self + "/packages") {
         # ags only builds on linux; null on darwin, where it is unused.
         agsPackages = inputs.ags.packages.${system} or null;
+        # ags bundler that keeps each app's JavaScript in its own package; linux-only.
+        ags-bundle = inputs.ags-bundle.packages.${system}.default or null;
         # virtual-headset mute CLI for the ags bar; linux-only.
         virtual-headset-ctl = inputs.virtual-headset.packages.${system}.virtual-headset-ctl or null;
         # virtual-headset AGS panel, opened from the bar's right-click; linux-only.

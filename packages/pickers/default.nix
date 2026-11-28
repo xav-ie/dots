@@ -11,6 +11,7 @@
   wrapGAppsHook3,
   gobject-introspection,
   gjs,
+  ags-bundle,
   agsPackages,
   makeDesktopItem,
   copyDesktopItems,
@@ -43,7 +44,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
     copyDesktopItems
   ];
 
@@ -97,7 +98,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle spotlight/app.ts $out/bin/spotlight
+    ags-bundle spotlight/app.ts $out/bin/spotlight
 
     install -Dm644 spotlight/icon.svg \
       "$out/share/icons/hicolor/scalable/apps/spotlight.svg"

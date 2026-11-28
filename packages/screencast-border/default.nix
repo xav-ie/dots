@@ -9,6 +9,7 @@
   gobject-introspection,
   gjs,
   pipewire,
+  ags-bundle,
   agsPackages,
   # System UI font for the "Stop sharing" pill (@FONT@ in style.scss), threaded
   # in from lib/fonts.nix so it tracks the same `sans` font as the rest of GTK.
@@ -25,7 +26,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
   ];
 
   buildInputs = [
@@ -42,7 +43,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle app.ts $out/bin/screencast-border
+    ags-bundle app.ts $out/bin/screencast-border
     runHook postInstall
   '';
 }

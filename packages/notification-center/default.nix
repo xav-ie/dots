@@ -13,6 +13,7 @@
   wrapGAppsHook3,
   gobject-introspection,
   gjs,
+  ags-bundle,
   agsPackages,
   # The weather widget shells out to curl (wttr.in); the screen-filter widget
   # drives hyprctl (decoration:screen_shader) from hyprland.
@@ -33,7 +34,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
   ];
 
   # On GI_TYPELIB_PATH at runtime via the gobject-introspection setup hook.
@@ -56,10 +57,10 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle app.ts $out/bin/notification-center
+    ags-bundle app.ts $out/bin/notification-center
     # notifctl imports no GTK module, so the version can't be inferred — it's a
     # plain gjs CLI; pin it to satisfy the bundler.
-    ags bundle notifctl.ts $out/bin/notifctl --gtk 4
+    ags-bundle notifctl.ts $out/bin/notifctl --gtk 4
     runHook postInstall
   '';
 }

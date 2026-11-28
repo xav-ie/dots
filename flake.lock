@@ -23,6 +23,29 @@
         "type": "github"
       }
     },
+    "ags-bundle": {
+      "inputs": {
+        "ags": [
+          "ags"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795826393,
+        "narHash": "sha256-d+/t16IjGV4W4PTF9d16882EipyZlmf6Oy89VqxlxiQ=",
+        "owner": "xav-ie",
+        "repo": "ags-bundle",
+        "rev": "8fde5f43d6c295075c49e8943b1f5556821a44de",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xav-ie",
+        "repo": "ags-bundle",
+        "type": "github"
+      }
+    },
     "alacritty-theme": {
       "inputs": {
         "alacritty-theme": [
@@ -1321,6 +1344,9 @@
         "ags": [
           "ags"
         ],
+        "ags-bundle": [
+          "ags-bundle"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -1329,11 +1355,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1780549175,
-        "narHash": "sha256-7fJxhUwiIzNGVd+d84XCxehkaHwPCRjgJhjaIAcTTAQ=",
+        "lastModified": 1795827814,
+        "narHash": "sha256-xtuaAUY/ZG76fzvsIALhdIkeJ/QQnaQWCH8YkBTdbOo=",
         "ref": "refs/heads/main",
-        "rev": "e99c2a605eba3e5c4554c75d12e1ab604efec4f1",
-        "revCount": 4,
+        "rev": "15456ff4bc27547ce1a2753f4b952a27a2083b6e",
+        "revCount": 6,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/morrow"
       },
@@ -1988,6 +2014,7 @@
     "root": {
       "inputs": {
         "ags": "ags",
+        "ags-bundle": "ags-bundle",
         "alacritty-theme": "alacritty-theme",
         "alacritty-theme-themes": "alacritty-theme-themes",
         "astal": "astal",
@@ -2159,16 +2186,19 @@
         "ags": [
           "ags"
         ],
+        "ags-bundle": [
+          "ags-bundle"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1792114157,
-        "narHash": "sha256-y2ZeFKaogwErQqoQb5lvfCAkN9OvHBpKcfPjOZLvvk0=",
+        "lastModified": 1795827803,
+        "narHash": "sha256-zGD65HGP+VbwUdkyWT8nPRy4dQ6n9YlDmvPnzb0uA3U=",
         "ref": "refs/heads/main",
-        "rev": "0229fd16db7cc1666870c16c127abd07377d6abd",
-        "revCount": 19,
+        "rev": "65f5535e1e3ab3b01bac64c5f6797fae1601a374",
+        "revCount": 20,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/scribe-desktop"
       },
@@ -2406,6 +2436,9 @@
         "ags": [
           "ags"
         ],
+        "ags-bundle": [
+          "ags-bundle"
+        ],
         "bar-panels": [
           "bar-panels"
         ],
@@ -2435,11 +2468,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794508946,
-        "narHash": "sha256-7JWNe+Z3dhO9O/3tsWZQ7fFurUAjFbbSc362ZdnqTYo=",
+        "lastModified": 1795828095,
+        "narHash": "sha256-kBbPK/+DQAFNKadvWhOAqzZpPJ0CWhycuT6e8gNOZXM=",
         "owner": "xav-ie",
         "repo": "virtual-headset",
-        "rev": "921207b2ce331056fcddfa8bba90ecf8fd6fe9ff",
+        "rev": "2f2bf03c099710db0edaabaa71c75f9391e9ba4c",
         "type": "github"
       },
       "original": {

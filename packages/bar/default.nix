@@ -9,6 +9,7 @@
   wrapGAppsHook3,
   gobject-introspection,
   gjs,
+  ags-bundle,
   agsPackages,
   # System UI font family, threaded in from lib/fonts.nix so the bar tracks the
   # same `sans` font as the pickers.
@@ -44,7 +45,7 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     wrapGAppsHook3
     gobject-introspection
-    agsPackages.default
+    ags-bundle
   ];
 
   # On GI_TYPELIB_PATH at runtime via the gobject-introspection setup hook.
@@ -82,7 +83,7 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     mkdir -p $out/bin
-    ags bundle app.ts $out/bin/bar
+    ags-bundle app.ts $out/bin/bar
     install -Dm644 icon.svg $out/share/icons/hicolor/scalable/apps/bar.svg
     # Custom symbolic icons (e.g. the dictation diamond) the modules reference by
     # name; installed into hicolor so the icon theme resolves them at runtime via
