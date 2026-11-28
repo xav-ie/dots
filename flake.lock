@@ -160,11 +160,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791399657,
-        "narHash": "sha256-3bxcm7cA55e2v6Ugx6ju2dTvfBO0p1gVi2/O3jvNPPo=",
+        "lastModified": 1795682132,
+        "narHash": "sha256-L6xup28W932b3RnPsG3RI07VLC8va2YJ8M1PJQsxPQI=",
         "owner": "atuinsh",
         "repo": "atuin",
-        "rev": "184200a6cc1e747dcdc8f58c97bf72c52179d57f",
+        "rev": "21cf3b8ea96aff478baab9a3f211b9859878c15d",
         "type": "github"
       },
       "original": {
@@ -261,11 +261,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795030119,
-        "narHash": "sha256-KbHpaTIYtL4+P2Eg0s8V70N34KPiiTvwj0dbDpGYxpk=",
+        "lastModified": 1796016017,
+        "narHash": "sha256-92wp/m62GfXqCjUIFFu8fD5zHt26FRSkYVIZb28Di/E=",
         "owner": "xav-ie",
         "repo": "browser-session-mcp",
-        "rev": "63b40e9e9d86df7645c090dcba6ae5daa8bffc55",
+        "rev": "dfc38f24d8e25d742c1249ba4a9cc5d6508e3a21",
         "type": "github"
       },
       "original": {
@@ -877,11 +877,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791306979,
-        "narHash": "sha256-KuLePuhwJM9NLt/gTLHzXaOoSZKGoB3m7NfXjiQ98HY=",
+        "lastModified": 1792000010,
+        "narHash": "sha256-4jtkwQlReQdXsKJJfB9yT7nIf0TlwgZOk2XtxjUgDS8=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "fae6e9e42c3b762ab47635cddcfaf6f52374a61b",
+        "rev": "5a9d300bd619c03857521b50c8877a19dbad7078",
         "type": "github"
       },
       "original": {

@@ -125,10 +125,10 @@
       programs.nushell.extraConfig = "use ${herdrCompletions}/herdr.nu *";
 
       # herdr detects agents by its pane pty's foreground process, which atuin
-      # hex's pty-proxy would hide behind `atuin`. Hex skips itself when this
-      # (unexported) marker is already set.
+      # hex's pty-proxy would hide behind `atuin`. Hex starts its proxy only when
+      # owns_tty is false, so a null marker (unexported) keeps it out.
       programs.nushell.extraEnv = ''
-        if 'HERDR_ENV' in $env { $env.__atuin_pty_proxy = { owns_tty: false } }
+        if 'HERDR_ENV' in $env { $env.__atuin_pty_proxy = { owns_tty: null } }
       '';
 
       # Out-of-store symlink so `herdr server reload-config` picks up edits to
