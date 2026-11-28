@@ -1,0 +1,57 @@
+--- a/bellows/thread.py
++++ b/bellows/thread.py
+@@ -1,8 +1,8 @@
+ import asyncio
+-from concurrent.futures import ThreadPoolExecutor
+ import contextlib
+ import functools
+ import logging
++import threading
+ 
+ LOGGER = logging.getLogger(__name__)
+ 
+@@ -38,20 +38,36 @@
+         if self.loop is not None and not self.loop.is_closed():
+             return
+ 
+-        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=__name__)
+-
+         thread_started_future = current_loop.create_future()
++        thread_complete = current_loop.create_future()
+ 
+         async def init_task():
+             current_loop.call_soon_threadsafe(thread_started_future.set_result, None)
+ 
+-        # Use current loop so current loop has a reference to the long-running thread
+-        # as one of its tasks
+-        thread_complete = current_loop.run_in_executor(
+-            executor, self._thread_main, init_task()
+-        )
++        def finish(exc):
++            if thread_complete.done():
++                return
++            if exc is None:
++                thread_complete.set_result(None)
++            else:
++                thread_complete.set_exception(exc)
++
++        def run():
++            exc = None
++            try:
++                self._thread_main(init_task())
++            except BaseException as e:  # noqa: BLE001
++                exc = e
++            # The caller's loop may already be closed at interpreter exit.
++            with contextlib.suppress(RuntimeError):
++                current_loop.call_soon_threadsafe(finish, exc)
++
++        # A daemon thread, unlike a ThreadPoolExecutor worker, is not joined at
++        # interpreter exit. Callers stop this loop only from `except Exception`,
++        # so a setup cancelled mid-connect leaves it running, and a joined
++        # thread would then hang shutdown until the process is killed.
++        threading.Thread(target=run, name=__name__, daemon=True).start()
+         self.thread_complete = thread_complete
+-        current_loop.call_soon(executor.shutdown, False)
+         await thread_started_future
+         return thread_complete
+ 
