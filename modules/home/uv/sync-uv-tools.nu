@@ -13,7 +13,7 @@ def main [
     exit 1
   }
 
-  mut config = open $config_path
+  mut config = open $config_path | default {}
 
   # Get installed tools via uv tool list --show-python
   # Output format: "package-name vX.Y.Z [CPython X.Y.Z]" followed by executable lines starting with "- "
