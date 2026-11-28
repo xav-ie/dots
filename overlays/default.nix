@@ -245,6 +245,19 @@ in
             };
             vendorHash = "sha256-epDwgafi8NQ/k++E+OYowa43TrH7ITDddW8aHYDUcS4=";
           });
+      # 2026.11.23 fixes YouTube's Nov 23 player change, which breaks the n
+      # challenge solver and leaves only images (yt-dlp/yt-dlp#18123).
+      # python3Packages.yt-dlp derives from this, so Music Assistant gets it
+      # too. Drop once the pin carries 2026.11.23.
+      yt-dlp = prev.yt-dlp.overrideAttrs {
+        version = "2026.11.23";
+        src = final.fetchFromGitHub {
+          owner = "yt-dlp";
+          repo = "yt-dlp";
+          tag = "2026.11.23";
+          hash = "sha256-BpxnzY9GOs9sTv/ZWAwYiiJS7VfaMtp5HHOtXDAGgc0=";
+        };
+      };
       writeNuApplication = final.nuenv.writeShellApplication;
 
       # sketchybar built from the upstream tag pinned by sketchybar-src.
