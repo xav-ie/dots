@@ -67,6 +67,9 @@ let
   bleedingInSync = inputs.nixpkgs-bleeding.rev == inputs.nixpkgs.rev;
 in
 {
+  # Adds `herdr-oil`, built with this nixpkgs (the flake has no inputs).
+  herdr-oil = inputs.herdr-oil.overlays.default;
+
   nuenv = inputs.nuenv.overlays.default;
 
   modifications =

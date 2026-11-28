@@ -855,6 +855,21 @@
         "type": "github"
       }
     },
+    "herdr-oil": {
+      "locked": {
+        "lastModified": 1795559877,
+        "narHash": "sha256-sz/ukzXtr+gR6IkhtY6skpgnNRTDCnYltUUodS4KH4c=",
+        "owner": "xav-ie",
+        "repo": "herdr-oil",
+        "rev": "416711f28390f94391d92ffbf393d14ed3b64785",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xav-ie",
+        "repo": "herdr-oil",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -2050,6 +2065,7 @@
         "gtm-mcp-src": "gtm-mcp-src",
         "hardware": "hardware",
         "herdr": "herdr",
+        "herdr-oil": "herdr-oil",
         "home-manager": "home-manager",
         "homebrew-bundle": "homebrew-bundle",
         "homebrew-cask": "homebrew-cask",
