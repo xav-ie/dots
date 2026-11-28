@@ -369,7 +369,7 @@
 
         wayland.windowManager.hyprland =
           let
-            inherit (inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}) hyprland;
+            inherit (pkgs) hyprland;
             inherit (cfg) borderSizeNumeric gapsNumeric;
             inherit (lib.generators) mkLuaInline;
             toLua = lib.generators.toLua { };
