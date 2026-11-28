@@ -42,6 +42,11 @@
             ];
           };
 
+          # praesidium redials sleeping nox every 60s by default, and each miss
+          # leaves several tailscaled log lines; nox dials back on waking, so
+          # only praesidium waits longer between attempts.
+          options = lib.mkIf (peer == "nox") { reconnectionIntervalS = 600; };
+
           folders."${home}/.claude/projects" = {
             id = "claude-projects";
             devices = [ peer ];
