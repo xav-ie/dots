@@ -36,6 +36,7 @@
     herdr.inputs.nixpkgs.follows = "nixpkgs-bleeding";
     herdr.inputs.rust-overlay.follows = "rust-overlay";
     herdr-oil.url = "github:xav-ie/herdr-oil";
+    herdr-park.url = "github:xav-ie/herdr-park";
     home-manager.url = "github:nix-community/home-manager";
     hyprland.url = "git+https://github.com/hyprwm/Hyprland?submodules=1";
     # xdph pulls its own hyprgraphics, which duplicates the one hyprland already

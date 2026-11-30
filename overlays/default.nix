@@ -69,6 +69,7 @@ in
 {
   # Adds `herdr-oil`, built with this nixpkgs (the flake has no inputs).
   herdr-oil = inputs.herdr-oil.overlays.default;
+  herdr-park = inputs.herdr-park.overlays.default;
 
   nuenv = inputs.nuenv.overlays.default;
 
