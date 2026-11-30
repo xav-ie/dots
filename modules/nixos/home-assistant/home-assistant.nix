@@ -83,12 +83,6 @@
 
               recorder.purge_keep_days = 365;
 
-              timer.laundry = {
-                name = "Laundry";
-                icon = "mdi:washing-machine";
-                restore = true;
-              };
-
               # Custom dashboard from the home-dashboard repo; loader.js never
               # changes and imports the current dashboard past HA's caching.
               # HA caches /local responses for a month, 404s included, so bump
