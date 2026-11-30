@@ -9,6 +9,7 @@
     let
       dashboardDir = "/var/lib/home-dashboard";
       packagesDir = "/var/lib/hass-packages";
+      integrationsDir = "/var/lib/hass-integrations";
       home-assistant-custom = pkgs.home-assistant.override {
         # ZHA's radio thread survives a setup cancelled mid-connect, and the
         # interpreter waited on it at exit, so stopping Home Assistant within
@@ -97,9 +98,14 @@
                 }
               ];
 
-              # The home-dashboard repo's calendar card, loaded on every page
-              # since customLovelaceModules owns the dashboard resource list.
-              frontend.extra_module_url = [ "/local/home-dashboard/calendar-loader.js?v=1" ];
+              # The home-dashboard repo's cards (calendar, tasks), loaded on
+              # every page since customLovelaceModules owns the dashboard
+              # resource list.
+              frontend.extra_module_url = [ "/local/home-dashboard/cards.js?v=1" ];
+
+              # Google Tasks with subtasks for the tasks card, from the
+              # home-dashboard repo's custom_components.
+              tasks_tree = { };
 
               http = {
                 use_x_forwarded_for = true;
@@ -198,15 +204,18 @@
               "f ${hassDir}/scenes.yaml      0755 hass hass"
               "f ${hassDir}/scripts.yaml     0755 hass hass"
               # "d /var/lib/hass/backups 0750 hass hass"
-              # The home dashboard panel's files and personal YAML packages,
-              # deployed straight from the home-dashboard repo so edits need
-              # no rebuild; the hass dir links to them because it is private
-              # to hass.
+              # The home dashboard panel's files, personal YAML packages and
+              # custom integrations, deployed straight from the home-dashboard
+              # repo so edits need no rebuild; the hass dir links to them
+              # because it is private to hass.
               "d ${dashboardDir} 0755 ${config.defaultUser} users"
               "d ${hassDir}/www 0755 hass hass"
               "L+ ${hassDir}/www/home-dashboard - - - - ${dashboardDir}"
               "d ${packagesDir} 0755 ${config.defaultUser} users"
               "L+ ${hassDir}/packages - - - - ${packagesDir}"
+              "d ${integrationsDir} 0755 ${config.defaultUser} users"
+              "d ${hassDir}/custom_components 0755 hass hass"
+              "L+ ${hassDir}/custom_components/tasks_tree - - - - ${integrationsDir}/tasks_tree"
             ]
             # blegh... I guess this is how we must configure media dir
             ++ lib.lists.optional (isDefined mediaDir) "d ${mediaDir} 0750 hass hass";
