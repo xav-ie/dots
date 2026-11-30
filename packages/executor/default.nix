@@ -148,6 +148,8 @@ stdenv.mkDerivation {
     # A successful call returns its value alone, structured content over its text copy, and
     # successful results leave out toolCalls.
     ./patches/0005-trim-successful-results.patch
+    # EXECUTOR_DISABLE_MOTEL=1 skips the bundled Motel trace collector.
+    ./patches/0006-disable-motel.patch
   ];
 
   nativeBuildInputs = [

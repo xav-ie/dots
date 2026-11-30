@@ -1,0 +1,17 @@
+Subject: [PATCH] telemetry: EXECUTOR_DISABLE_MOTEL skips the bundled collector
+
+---
+--- a/packages/telemetry/src/local.ts
++++ b/packages/telemetry/src/local.ts
+@@ -22,7 +22,10 @@
+       });
+       const telemetry = yield* Effect.gen(function* () {
+         const config = yield* telemetryConfig(service);
+-        if (config.traces !== undefined || config.logs !== undefined)
++        const noCollector = yield* Config.Boolean("EXECUTOR_DISABLE_MOTEL").pipe(
++          Config.withDefault(false),
++        );
++        if (noCollector || config.traces !== undefined || config.logs !== undefined)
+           return telemetryLayer(config, "process", logger);
+         const defaultBundle = yield* path.fromFileUrl(new URL("../dist/motel", import.meta.url));
+         const bundle = yield* Config.String("EXECUTOR_MOTEL_BUNDLE").pipe(
