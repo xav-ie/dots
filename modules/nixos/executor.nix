@@ -502,6 +502,9 @@
             SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
             EXECUTOR_NO_UPDATE_CHECK = "1";
             EXECUTOR_DISABLE_ANALYTICS = "1";
+            # Motel keeps up to 7 days of Executor's own traces and logs, about
+            # 1GB on disk and 2GB in memory, and nothing here reads them.
+            EXECUTOR_DISABLE_MOTEL = "1";
             # Search -> tool-call events for search evals (~/Projects/snippet-evals/usage.py).
             # Implemented by the v2-search patches (packages/executor/default.nix, patches = []).
             EXECUTOR_USAGE_LOG = "${executorWorkspace}/usage.jsonl";
