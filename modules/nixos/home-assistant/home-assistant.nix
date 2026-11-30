@@ -143,6 +143,7 @@
                 "met"
                 "music_assistant"
                 "thread"
+                "tplink"
                 "wyoming"
                 "xiaomi_aqara"
                 "yolink"
