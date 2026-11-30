@@ -270,7 +270,18 @@
                 after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
                 # pidof guard: a second hyprlock racing the first for the GPU fails
                 # zink's vkCreateDevice and falls back to llvmpipe (~2 cores, fans).
-                lock_cmd = "${pkgs.procps}/bin/pidof hyprlock || ${config.programs.hyprlock.package}/bin/hyprlock --grace 10 || true";
+                # hyprlock never sets logind's LockedHint, which dayflow-linux
+                # reads to stop capturing, so it is set around hyprlock here.
+                lock_cmd = "${pkgs.writeShellScript "lock" ''
+                  ${pkgs.procps}/bin/pidof hyprlock && exit 0
+                  hint() {
+                    ${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto \
+                      org.freedesktop.login1.Session SetLockedHint b "$1" || true
+                  }
+                  hint true
+                  ${config.programs.hyprlock.package}/bin/hyprlock --grace 10 || true
+                  hint false
+                ''}";
               };
 
               listener = [
