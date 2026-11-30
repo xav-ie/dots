@@ -55,7 +55,7 @@ description = "Edit workspaces and tabs"
 key = "prefix+shift+z"
 type = "plugin_action"
 command = "xav-ie.herdr-park.park"
-description = "Park this pane"
+description = "Park this tab"
 
 [[keys.command]]
 key = "prefix+shift+u"
