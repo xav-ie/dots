@@ -7,6 +7,8 @@
       ...
     }:
     let
+      dashboardDir = "/var/lib/home-dashboard";
+      packagesDir = "/var/lib/hass-packages";
       home-assistant-custom = pkgs.home-assistant.override {
         # ZHA's radio thread survives a setup cancelled mid-connect, and the
         # interpreter waited on it at exit, so stopping Home Assistant within
@@ -87,6 +89,20 @@
                 restore = true;
               };
 
+              # Custom dashboard from the home-dashboard repo; loader.js never
+              # changes and imports the current dashboard past HA's caching.
+              # HA caches /local responses for a month, 404s included, so bump
+              # v if a client ever cached a missing loader.
+              panel_custom = [
+                {
+                  name = "home-dashboard-panel";
+                  url_path = "home-dashboard";
+                  sidebar_title = "Home";
+                  sidebar_icon = "mdi:view-dashboard-variant";
+                  module_url = "/local/home-dashboard/loader.js?v=1";
+                }
+              ];
+
               http = {
                 use_x_forwarded_for = true;
                 trusted_proxies = [
@@ -107,6 +123,9 @@
                   time_zone = null;
                   media_dirs = lib.attrsets.optionalAttrs (isDefined mediaDir) { media = mediaDir; };
                   allowlist_external_dirs = lib.lists.optional (isDefined mediaDir) mediaDir;
+                  # Personal YAML the UI cannot hold, deployed from the
+                  # home-dashboard repo to packagesDir.
+                  packages = "!include_dir_named packages";
                 };
             };
 
@@ -181,6 +200,15 @@
               "f ${hassDir}/scenes.yaml      0755 hass hass"
               "f ${hassDir}/scripts.yaml     0755 hass hass"
               # "d /var/lib/hass/backups 0750 hass hass"
+              # The home dashboard panel's files and personal YAML packages,
+              # deployed straight from the home-dashboard repo so edits need
+              # no rebuild; the hass dir links to them because it is private
+              # to hass.
+              "d ${dashboardDir} 0755 ${config.defaultUser} users"
+              "d ${hassDir}/www 0755 hass hass"
+              "L+ ${hassDir}/www/home-dashboard - - - - ${dashboardDir}"
+              "d ${packagesDir} 0755 ${config.defaultUser} users"
+              "L+ ${hassDir}/packages - - - - ${packagesDir}"
             ]
             # blegh... I guess this is how we must configure media dir
             ++ lib.lists.optional (isDefined mediaDir) "d ${mediaDir} 0750 hass hass";
