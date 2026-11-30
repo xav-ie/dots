@@ -97,6 +97,10 @@
                 }
               ];
 
+              # The home-dashboard repo's calendar card, loaded on every page
+              # since customLovelaceModules owns the dashboard resource list.
+              frontend.extra_module_url = [ "/local/home-dashboard/calendar-loader.js?v=1" ];
+
               http = {
                 use_x_forwarded_for = true;
                 trusted_proxies = [
