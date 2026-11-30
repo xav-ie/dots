@@ -371,8 +371,19 @@
           # .claude/settings{,.local}.json and .mcp.json never apply, so it
           # can't set env, apiKeyHelper, hooks or permission rules. That leaves
           # workspace trust guarding nothing but our own status line, so skip it.
+          # Dayflow on nox runs its timeline calls through this wrapper (found
+          # on its login shell's PATH) by name; those go through the proxy that
+          # stops the model re-typing stored detail lines.
           claude-package = pkgs.writeShellScriptBin "claude" ''
             export CLAUDE_CODE_SANDBOXED=1
+            ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+              case " $* " in
+                *" --name dayflow-timeline "*)
+                  exec ${lib.getExe pkgs.pkgs-mine.dayflow-timeline-proxy} \
+                    ${selectedClaude.pkg}/bin/${selectedClaude.bin} --setting-sources user "$@"
+                  ;;
+              esac
+            ''}
             exec ${selectedClaude.pkg}/bin/${selectedClaude.bin} --setting-sources user "$@"
           '';
 
