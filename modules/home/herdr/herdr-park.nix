@@ -1,5 +1,5 @@
 # Park a pane to free its memory and wake it later (github:xav-ie/herdr-park);
-# prefix+shift+z parks, prefix+shift+u lists. herdr plugins have no scheduler,
+# prefix+shift+z parks the tab, prefix+shift+u lists. herdr plugins have no scheduler,
 # so a timer wakes due panes.
 {
   flake.modules.homeManager.common =

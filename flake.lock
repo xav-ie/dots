@@ -872,11 +872,11 @@
     },
     "herdr-park": {
       "locked": {
-        "lastModified": 1796050328,
-        "narHash": "sha256-9LBLsD4cdTxWe6wqBYJ050OKACoCx1HFFMh+VyrU7tg=",
+        "lastModified": 1796051109,
+        "narHash": "sha256-fu/jSHszSmwOeCJB9FsxUJDUasdnFts1njYZJBe1A8U=",
         "owner": "xav-ie",
         "repo": "herdr-park",
-        "rev": "2b89b2f4c80a7e1e88cf123a1d2ce7fae487db56",
+        "rev": "a7e90fb2e5ae45560221b1e111d548c2b9eaf137",
         "type": "github"
       },
       "original": {
