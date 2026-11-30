@@ -94,6 +94,7 @@ rec {
   base-ref = pkgs.callPackage ./base-ref { inherit writeNuApplication; };
   browse = pkgs.callPackage ./browse { inherit ssh-client-host writeNuApplication; };
   cache-command = pkgs.callPackage ./cache-command { };
+  dayflow-timeline-proxy = pkgs.callPackage ./dayflow-timeline-proxy { };
   diagram = pkgs.callPackage ./diagram { };
   discord-mcp = pkgs.callPackage ./discord-mcp { };
   # claude-code packages need allowUnfree, passed via pkgs-unfree
