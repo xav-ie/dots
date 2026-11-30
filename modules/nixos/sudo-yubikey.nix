@@ -130,8 +130,11 @@
           order = rsshOrder - 150;
           control = "optional";
           modulePath = "${pkgs.pam}/lib/security/pam_exec.so";
+          # pam_exec runs hooks as sudo's real uid unless seteuid is set, and
+          # the hook needs root to setpriv into the user's groups.
           args = [
             "quiet"
+            "seteuid"
             "${pinOnSudoTty}"
           ];
         };
