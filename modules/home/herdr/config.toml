@@ -51,6 +51,18 @@ type = "plugin_action"
 command = "xav-ie.herdr-oil.edit"
 description = "Edit workspaces and tabs"
 
+[[keys.command]]
+key = "prefix+shift+z"
+type = "plugin_action"
+command = "xav-ie.herdr-park.park"
+description = "Park this pane"
+
+[[keys.command]]
+key = "prefix+shift+u"
+type = "plugin_action"
+command = "xav-ie.herdr-park.list"
+description = "List parked panes"
+
 [ui]
 show_agent_labels_on_pane_borders = true
 agent_panel_sort = "spaces"
