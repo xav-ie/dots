@@ -10,6 +10,8 @@
     {
       home.packages = [ park ];
 
+      programs.nushell.extraConfig = "use ${park}/${park.pluginRoot}/herdr-park-completions.nu *";
+
       programs.herdr.plugins = [
         {
           plugin_id = "xav-ie.herdr-park";
