@@ -51,6 +51,20 @@
             enable = true;
             package = home-assistant-custom;
             mediaDir = "/media/hass";
+            # Per-segment colors, gradients and effects for the Aqara T1 strip over ZHA.
+            customComponents = [
+              (pkgs.buildHomeAssistantComponent rec {
+                owner = "absent42";
+                domain = "aqara_advanced_lighting";
+                version = "1.3.6";
+                src = pkgs.fetchFromGitHub {
+                  owner = "absent42";
+                  repo = "Aqara-Advanced-Lighting";
+                  tag = "v${version}";
+                  hash = "sha256-Q4W0TXNbEY+uxwnzFbg/AhuvsW1NCSEC9oGhlEt1Nqo=";
+                };
+              })
+            ];
             customLovelaceModules = [ pkgs.home-assistant-custom-lovelace-modules.apexcharts-card ];
 
             config = {
