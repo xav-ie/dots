@@ -10,6 +10,20 @@
     # memory when genuinely pressured — cold idle pages still park in swap.
     boot.kernel.sysctl."vm.swappiness" = 10;
 
+    # Swap threshold sits high so it acts before zram spills into the slow swapfile.
+    services.earlyoom = {
+      enable = true;
+      enableNotifications = true;
+      freeMemThreshold = 10;
+      freeSwapThreshold = 40;
+      extraArgs = [
+        "--avoid"
+        "^(\\.Hyprland-wrapp|start-hyprland|Xwayland|ghostty|herdr|gjs|pipewire|pipewire-pulse|wireplumber|dbus-broker|sshd|systemd)$"
+        "--prefer"
+        "^(Isolated Web Co|Web Content)$"
+      ];
+    };
+
     # Cap the build tree's memory so a runaway rebuild OOM-kills a build
     # process, not the desktop. Builds run in nix-daemon.service's cgroup.
     #
