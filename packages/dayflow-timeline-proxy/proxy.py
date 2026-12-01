@@ -4,7 +4,8 @@ Every 15 minutes Dayflow asks Claude to rewrite the connected previous cards
 plus the new window, and to copy each previous card's detailedSummary lines
 word for word. Those copies are most of the call's output. This proxy tells
 the model to write only the lines it adds, puts the stored lines back into
-the reply before Dayflow reads it, and runs the call at low effort.
+the reply before Dayflow reads it, and runs the call at low effort without
+prompt caching.
 
 Usage: dayflow-timeline-proxy <claude> <Dayflow's arguments...>. The prompt
 arrives on stdin, as stream-json with the frames on
@@ -181,7 +182,11 @@ def main():
         previous, sent = None, stdin
         log({"session": session or resumed, "rewrite_error": repr(error)})
 
-    done = subprocess.run([claude, *run_args], input=sent.encode(), capture_output=True, check=False)
+    # Each call's input is mostly fresh screenshots, so a cache write (billed
+    # above plain input) is never read back; only the rare correction turn
+    # would reuse it.
+    env = {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
+    done = subprocess.run([claude, *run_args], input=sent.encode(), capture_output=True, check=False, env=env)
     stdout = done.stdout.decode()
     sys.stderr.write(done.stderr.decode())
     if previous is not None and done.returncode == 0:
