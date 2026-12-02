@@ -73,28 +73,6 @@
           };
         };
 
-        launchd.daemons.generate-certs = {
-          serviceConfig = {
-            ProgramArguments = [
-              "/bin/sh"
-              "-c"
-              # sh
-              ''
-                PROXY_DOMAIN=$(cat ${config.sops.secrets."reverse-proxy/reverse-hostname".path})
-                mkdir -p /var/lib/certs
-                export CAROOT=${mkcertCA}
-                ${pkgs.mkcert}/bin/mkcert -cert-file /var/lib/certs/cert.pem \
-                  -key-file /var/lib/certs/key.pem \
-                  "$PROXY_DOMAIN"
-                chmod 644 /var/lib/certs/cert.pem
-                chmod 600 /var/lib/certs/key.pem
-              ''
-            ];
-            RunAtLoad = true;
-            KeepAlive = false;
-          };
-        };
-
         # Cleanup when disabled
         # TODO: is there a better way?
         system.activationScripts.postActivation.text = lib.mkIf (!cfg.enable) ''
