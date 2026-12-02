@@ -345,10 +345,6 @@ in
         videoDrivers = [ "nvidia" ];
       };
 
-      # Host values for this machine's single-GPU workloads; definitions live in
-      # nixos/nginx.nix.
-      reverse-proxy.enable = false;
-
       # WhisperX batch transcription + diarization, https://whisperx.lalala.casa.
       # Disabled: the scribe streaming service + extension-side active-speaker
       # diarization covers the meeting use case. Kept as an off-by-default
