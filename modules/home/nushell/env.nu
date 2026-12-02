@@ -1,6 +1,7 @@
 # Nushell Environment Config File
 
-$env.SHELL = "nu"
+# Absolute: ssh execs ProxyCommand via `$SHELL -c` with no PATH lookup.
+$env.SHELL = $nu.current-exe
 
 # Multiplexer servers (herdr, tmux) hand panes the env of whoever started them:
 # one launched over ssh has no WAYLAND_DISPLAY, one that outlived a compositor
