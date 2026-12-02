@@ -3,13 +3,15 @@
     {
       gpgKeys,
       lib,
+      osConfig,
       pkgs,
       ...
     }:
     let
       inherit (pkgs.stdenv.hostPlatform) isLinux;
 
-      # Prime the agent cache for both commit-signing keys (personal, work) and
+      # Prime the agent cache for both commit-signing keys (personal, and work
+      # read from the sops rendered git identity) and
       # the ssh key gpg-agent serves for git pushes. Run from a terminal you
       # own: git's gpg wrapper passes `--pinentry-mode cancel` when it has no
       # tty, so an uncached key fails there rather than prompting on someone
@@ -17,12 +19,15 @@
       gpg-unlock =
         pkgs.writeShellScriptBin "gpg-unlock" # sh
           ''
+            work_key=$(${pkgs.git}/bin/git config --file ${
+              osConfig.sops.templates."git/work-identity".path
+            } user.signingKey 2>/dev/null || true)
             for k in ${
               gpgKeys
               |> lib.attrValues
               |> map (key: key.id)
               |> lib.concatStringsSep " "
-            }; do
+            } $work_key; do
               # `--pinentry-mode cancel` fails rather than prompting, so only
               # keys the agent has not cached yet cost you a passphrase.
               echo unlock | ${pkgs.gnupg}/bin/gpg --pinentry-mode cancel --clearsign -u "$k" -o /dev/null 2>/dev/null ||

@@ -271,12 +271,11 @@
           };
         };
 
+        # The work address and signing key come from sops (git/work-identity
+        # in modules/_lib/sops-common.nix) so they stay out of this repo.
         xdg.configFile."git/config.work".source = gitIniFmt.generate "config.work" {
-          user = {
-            inherit (config.programs.git.settings.user) name;
-            inherit (gpgKeys.work) email;
-            signingKey = gpgKeys.work.id;
-          };
+          user = { inherit (config.programs.git.settings.user) name; };
+          include.path = osConfig.sops.templates."git/work-identity".path;
         };
 
         # Manage ~/.gitconfig to prevent manual edits from overriding home-manager config.

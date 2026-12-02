@@ -397,14 +397,14 @@ mod tests {
 
     #[test]
     fn integrations_from_body_or_frontmatter() {
-        let body = r#"const P = "outsmartly.org.outsmartlyoauth.";
+        let body = r#"const P = "acme.org.acmeoauth.";
 await tools.slack.users_search({});
 await tools["proton_mail.org.workspace.search_emails"]({});
 await tools.search({ query: "x" });
 await tools.snippets.org.workspace.get({});"#;
         assert_eq!(
             integrations(&snippet(body, None)),
-            ["outsmartly", "proton_mail", "slack"]
+            ["acme", "proton_mail", "slack"]
         );
         assert_eq!(
             integrations(&snippet(body, Some(vec!["gtm".into()]))),

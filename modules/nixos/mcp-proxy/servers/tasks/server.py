@@ -2,7 +2,7 @@
 
 Tasks live in one SQLite file ($TASKS_DB). Each has a key like TASK-12 so it
 matches the same KEY-123 pattern Jira tickets use: a herdr tab or PR that
-mentions TASK-12 links to it the same way CMFRT-1115 does. `links` holds
+mentions TASK-12 links to it the same way PROJ-1115 does. `links` holds
 related Jira keys, PR refs, or URLs.
 """
 
@@ -107,7 +107,7 @@ def create_task(
 ) -> dict:
     """Create a task. status and priority use the Jira board's names (To Do,
     In Progress, Blocked, Backlog, Done; Highest..Lowest). links are related
-    Jira keys, PR refs like bento-box#2152, or URLs. due is YYYY-MM-DD."""
+    Jira keys, PR refs like owner/repo#2152, or URLs. due is YYYY-MM-DD."""
     ts = now()
     with db() as conn:
         cur = conn.execute(

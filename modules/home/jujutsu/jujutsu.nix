@@ -1,6 +1,12 @@
 {
   flake.modules.homeManager.common =
-    { gpgKeys, pkgs, ... }:
+    {
+      config,
+      gpgKeys,
+      osConfig,
+      pkgs,
+      ...
+    }:
     let
       delta-jj = pkgs.writeNuApplication {
         name = "delta-jj";
@@ -13,6 +19,14 @@
         programs.jjui = {
           enable = true;
         };
+
+        # The ~/Work scope (address and signing key) comes from sops
+        # (jj/work-identity.toml in modules/_lib/sops-common.nix) so it stays
+        # out of this repo. jj loads conf.d/*.toml after config.toml.
+        # NB: --when.repositories only applies inside an active jj repo.
+        xdg.configFile."jj/conf.d/work-identity.toml".source =
+          config.lib.file.mkOutOfStoreSymlink
+            osConfig.sops.templates."jj/work-identity.toml".path;
 
         programs.jujutsu = {
           enable = true;
@@ -33,15 +47,6 @@
               name = "Xavier Ruiz";
               inherit (gpgKeys.personal) email;
             };
-
-            "--scope" = [
-              {
-                # NB: only applies properly when there is active jj repo
-                "--when"."repositories" = [ "~/Work/" ];
-                user.email = gpgKeys.work.email;
-                signing.key = gpgKeys.work.id;
-              }
-            ];
 
             # TODO:
             # - pager

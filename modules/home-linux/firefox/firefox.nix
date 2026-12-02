@@ -75,9 +75,8 @@
           BROWSER = "firefox-router";
         };
 
-        # Per-profile link router: https://github.com/outsmartly/* (and the rest of
-        # the Outsmartly footprint) open in the Work profile, everything else in
-        # Personal. Rules live in packages/firefox-router/rules.nix. This .desktop
+        # Per-profile link router: work URLs open in the Work profile, everything
+        # else in Personal. Rules live in sops (firefox-router/rules). This .desktop
         # is the default http/https/html handler; it forwards the URL to the
         # firefox-router binary, which resolves the target profile and launches it.
         xdg.desktopEntries.firefox-router = {

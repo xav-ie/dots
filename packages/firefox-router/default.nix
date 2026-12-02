@@ -12,7 +12,7 @@
 # from a sops-decrypted JSON file ($FIREFOX_ROUTER_RULES or
 # /run/secrets/firefox-router/rules). Schema — see rules.example.json:
 #   {"default": "Personal",
-#    "rules": [{"profile": "Work", "match": ["github.com/outsmartly/*", ...]}]}
+#    "rules": [{"profile": "Work", "match": ["github.com/your-org/*", ...]}]}
 # If the file is missing/unreadable we launch Firefox with NO --profile and let
 # it pick (its normal behaviour) — the binary never invents a routing policy.
 writers.writePython3Bin "firefox-router" { flakeIgnore = [ "E501" ]; } (

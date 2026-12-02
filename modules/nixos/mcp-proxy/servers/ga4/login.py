@@ -12,7 +12,7 @@
 # whose address bar still carries the authorization code. The user pastes
 # that URL (or the bare code) back here.
 #
-# Client credentials come from the gtm/* sops keys (same outsmartly-app
+# Client credentials come from the gtm/* sops keys (same
 # desktop OAuth client the gtm server runs on), injected via the
 # container's GA4_CLIENT_ID / GA4_CLIENT_SECRET.
 import json

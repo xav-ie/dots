@@ -256,8 +256,8 @@
               # excludesFile or .git/info/exclude. So write .osgrepignore =
               # baseIgnore (minified/generated noise its defaults miss) + the
               # per-repo extraIgnore from the sops map (which hides vendored
-              # subtrees git keeps in .git/info/exclude, e.g. quicksilver's
-              # comfrt/ Shopify theme — without it osgrep walks 1700+ files into
+              # subtrees git keeps in .git/info/exclude, e.g. a vendored
+              # Shopify theme — without it osgrep walks 1700+ files into
               # a 275MB index and a 20min hang). .osgrepignore is globally
               # git-ignored, so it's invisible.
               key="$(basename "$d")"

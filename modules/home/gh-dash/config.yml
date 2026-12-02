@@ -63,7 +63,7 @@ keybindings:
   issues: []
   prs: []
 repoPaths:
-  outsmartly/*: ~/Work/*
+  "@WORK_GITHUB_ORG@/*": ~/Work/*
   default: ~/Projects/*
 theme:
   ui:
