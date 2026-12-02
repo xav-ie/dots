@@ -89,6 +89,8 @@
     scribe-desktop.inputs.ags.follows = "ags";
     # Main flake has no inputs; dev/ holds its pinned nixpkgs.
     screenshare-ui.url = "git+ssh://git@github.com/xav-ie/screenshare-ui";
+    search-browser-src.url = "github:driceroland/Search";
+    search-browser-src.flake = false;
     sketchybar-icons.url = "github:xav-ie/sketchybar-icons";
     sketchybar-icons.inputs.nixpkgs.follows = "nixpkgs";
     sketchybar-icons.inputs.flake-parts.follows = "flake-parts";

@@ -2123,6 +2123,7 @@
         "screenshare-ui": "screenshare-ui",
         "scribe": "scribe",
         "scribe-desktop": "scribe-desktop",
+        "search-browser-src": "search-browser-src",
         "simulstreaming-src": "simulstreaming-src",
         "sketchybar-icons": "sketchybar-icons",
         "sketchybar-src": "sketchybar-src",
@@ -2237,6 +2238,22 @@
       "original": {
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/scribe-desktop"
+      }
+    },
+    "search-browser-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796249471,
+        "narHash": "sha256-wMLxuFqA/A6+HOz+OkasSElzVkWsDNZROa1gdyx+lu0=",
+        "owner": "driceroland",
+        "repo": "Search",
+        "rev": "b93bec5f3b66fa0f78fe417e621ba9fda79e7e00",
+        "type": "github"
+      },
+      "original": {
+        "owner": "driceroland",
+        "repo": "Search",
+        "type": "github"
       }
     },
     "simulstreaming-src": {
