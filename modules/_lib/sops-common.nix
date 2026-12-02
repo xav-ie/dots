@@ -31,6 +31,33 @@
         mode = "0444";
       };
 
+      # Commit identity (address and signing key) for repos under ~/Work, so
+      # changing jobs only touches sops. git includes it from config.work
+      # (modules/home/git.nix), jj loads it from conf.d
+      # (modules/home/jujutsu/jujutsu.nix) and gpg-unlock reads the key from
+      # the git file (modules/home/gpg.nix).
+      secrets."work/email" = { };
+      secrets."work/signing-key" = { };
+      templates."git/work-identity" = {
+        owner = config.defaultUser;
+        mode = "0400";
+        content = ''
+          [user]
+            email = ${config.sops.placeholder."work/email"}
+            signingKey = ${config.sops.placeholder."work/signing-key"}
+        '';
+      };
+      templates."jj/work-identity.toml" = {
+        owner = config.defaultUser;
+        mode = "0400";
+        content = ''
+          [["--scope"]]
+          "--when".repositories = ["~/Work/"]
+          user.email = "${config.sops.placeholder."work/email"}"
+          signing.key = "${config.sops.placeholder."work/signing-key"}"
+        '';
+      };
+
       # Slack MCP Server tokens (stealth mode)
       secrets."slack/xoxc_token" = {
         owner = config.defaultUser;

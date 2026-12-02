@@ -85,7 +85,7 @@
           ga4-login
         ];
         volumes = [ "/var/lib/ga4:${stateDir}" ];
-        # Same outsmartly-app desktop client as the gtm server — reusing its
+        # Same desktop OAuth client as the gtm server — reusing its
         # sops keys means no new secrets to mint; only the consent (which
         # scopes the refresh token to analytics.readonly) happens in-container.
         secretEnvVars = {

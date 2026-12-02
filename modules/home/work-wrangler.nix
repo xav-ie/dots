@@ -1,7 +1,7 @@
-# wrangler in ~/Work keeps its own login, so it can be the Outsmartly Cloudflare
+# wrangler in ~/Work keeps its own login, so it can be the work Cloudflare
 # account while wrangler elsewhere stays on the personal one. devenvs shells
 # preload ~/Work/devenvs/lib/wrangler-home.cjs, which points only wrangler
-# processes at ~/.local/share/wrangler-outsmartly; ~/Work/.envrc does the same
+# processes at the work wrangler home it defines; ~/Work/.envrc does the same
 # for repos without their own .envrc. `wrangler login` once inside ~/Work.
 {
   flake.modules.homeManager.common = {
