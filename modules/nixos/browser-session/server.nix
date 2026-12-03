@@ -125,6 +125,7 @@
         environment = {
           BROWSER_URL = cfg.browserUrl;
           MAX_IDLE_HOURS = toString cfg.reaper.maxIdleHours;
+          HEALTH_TIMEOUT_SECS = toString cfg.reaper.healthTimeoutSecs;
           # Requests arrive through Traefik with the public Host, which the MCP
           # server rejects unless allowed.
           MCP_HTTP_ALLOWED_HOSTS = mcpHost;
@@ -197,6 +198,14 @@
         serviceConfig = {
           Type = "oneshot";
           ExecStart = "${lib.getExe pkgs.podman} exec ${name} ${exe} reaper";
+          # Exit 3 means Chrome hung (it stops answering, e.g. out of threads,
+          # without exiting): restart its container, as the upstream
+          # reaper.restartChromeOnHang does for a host Chrome.
+          ExecStopPost = "+${pkgs.writeShellScript "browser-session-chrome-on-hang" ''
+            if [ "$EXIT_STATUS" = 3 ]; then
+              ${pkgs.systemd}/bin/systemctl restart --no-block podman-browser-session-chrome.service
+            fi
+          ''}";
         };
       };
       systemd.timers.browser-session-reaper = {

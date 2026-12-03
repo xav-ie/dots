@@ -61,8 +61,32 @@ may make at most 100 tool calls and should finish within about a minute, and
 one tool call within about 30 s, so keep `timeout`s under 25000 and split long
 work (many products, long key sequences) across several blocks.
 
-Where a name below reads `open_browser_session(...)`, the real call is
-`tools["browser-session"].open_browser_session(...)`.
+**What that means for the guide below.** It is shared with the plugin's own
+copy of this agent, which has the tools natively, so it names tools and
+results plainly:
+
+- Where it reads `open_browser_session(...)`, the real call is
+  `tools["browser-session"].open_browser_session(...)`, and a result's fields
+  (`{ sessionId, ... }`, `completed`, `opened`) are on its `structuredContent`.
+- **Screenshots:** always pass `save: true` to `take_screenshot`; the image
+  can't leave the sandbox otherwise. `Read` the returned `path`.
+- **Uploads:** the shared uploads folder is
+  `/var/lib/browser-session-mcp/uploads/` on praesidium; from another
+  machine, `scp` the file into it first.
+- **Batch calls in one `execute` block** when they're sequential and
+  dependent: fewer round trips, and only the final `return` reaches you.
+- **Waiting on a takeover:** each `await_human_takeover({ token })` waits up
+  to 25 s, which fits Executor's per-call limit, and one block can't wait
+  longer than about a minute, so make one or two calls per block and repeat
+  the block until `completed`:
+  ```
+  mcp__executor__execute({ code: `
+    const r = (await tools["browser-session"].await_human_takeover({ token })).structuredContent;
+    return r;   // { completed, opened, watching, expired, url, title }
+  ` })
+  ```
+
+<!-- guide:start (shared by every copy of this agent doc; see src/agent_doc.rs) -->
 
 ## The one rule that shapes everything
 
@@ -82,7 +106,8 @@ So your **first move is always to get a `sessionId`:**
    The login is saved when a takeover finishes and when the session closes, so
    the person logs in once, not once per task. Use one name per site and
    account.
-2. Otherwise `list_browser_sessions()` and reuse a relevant session, or
+2. Otherwise `list_browser_sessions()` and reuse a relevant session (it keeps
+   cookies, tabs and login state; don't spawn a fresh one needlessly), or
    `open_browser_session({ viewport?, useMobileUA?, userAgent? })` →
    `{ sessionId, pageCount, activeUrl }`. Hold that `sessionId` and pass it to
    every subsequent call.
@@ -101,31 +126,32 @@ session can't become one, so open a new session for mobile work.
 `desktop-1080p`) sets the screen, pixel ratio, User-Agent and touch. For
 another device pass its `userAgent` and `viewport: { width, height, deviceScaleFactor }`.
 
-Do **not** `close_browser_session` just because your task finished — sessions
-are meant to be long-lived and reused across tasks. Only close one the user
-explicitly asked you to tear down (it's idempotent).
+Keep a **named** session open when your task finishes: the next task reuses
+it with its login. **Close an unnamed session** when you're done with it
+(`close_browser_session`, idempotent): nothing can reuse it, and every open
+session holds Chrome threads and memory that the other agents share.
 
 ## Tool surface (what you actually have)
 
-The tool reference at the end lists every tool with its exact parameters,
-generated from the server's own definitions; this section is what to reach for
-and when.
+The [tool reference](#tool-reference) at the end lists every tool with its exact
+parameters, generated from the server's own definitions; this section is what
+to reach for and when.
 
 **Session lifecycle** — `open_browser_session`, `close_browser_session`,
 `list_browser_sessions`.
 
-**Tabs** — `new_page`, `list_pages` (active
-tab marked `*`), `switch_tab`,
+**Tabs** — `new_page`, `list_pages` (active tab marked `*`), `switch_tab`,
 `close_tab`.
 
-**Navigation** — `navigate` —
-resolves after the load event; `waitUntil: "networkidle"` also waits for the
-page's requests to go quiet, and `text` for that text to show, for pages that
-render themselves after loading. Its result already says the page's `title`,
-HTTP `status`, and `blocked` (`"challenge"` for a bot check, `"login"` for a
-sign-in form; a check that clears itself is waited out first), so don't
-`evaluate` the title after it. `reload: true` reloads. A "Leave site?" prompt from unsaved changes
-is accepted for you.
+**Navigation** — `navigate` resolves after the load event; `waitUntil:
+"networkidle"` also waits for the page's requests to go quiet, and `text` for
+that text to show, for pages that render themselves after loading. Its result
+already says the page's `title`, HTTP `status`, and `blocked` (`"challenge"`
+for a bot check, `"login"` for a sign-in form; a check that clears itself is
+waited out first, and a 403 one is loaded once more, so navigating again won't
+pass it): hand those to a person with `request_human_takeover`. Don't
+`evaluate` the title after it. `reload: true` reloads. A "Leave site?" prompt
+from unsaved changes is accepted for you.
 
 **Reading the page**
 
@@ -133,114 +159,123 @@ is accepted for you.
   it to one part of the page (a form, a dialog, a product list).
   **This is your primary way to understand a page** — cheap, structured, and
   what you use to find elements and build selectors.
-- `take_screenshot` — a PNG
-  of the screen, the whole page or one element. Use when you need to _see_
-  layout/visuals, not to locate elements. **Pass `save: true`** to get a file
-  path on the host instead of base64 (the image can't leave the sandbox
-  otherwise); report or `Read` that path. `scale: 0.5` makes it smaller.
-  `format: "pdf"` prints the page to a PDF file and returns its `path`.
+- `take_screenshot` — a PNG of the screen, the whole page or one element. Use
+  when you need to _see_ layout/visuals, not to locate elements. `save: true`
+  returns a file path on the host (`{ path, bytes }`) instead of the image;
+  report or read that path. `scale: 0.5` makes it smaller. `format: "pdf"`
+  prints the page to a PDF file and returns its `path`.
 - Downloads: a click, key press or navigate that downloads a file returns it
   in `downloads` with its `path` on the host; `waitFor: { download: true }`
   waits for it to finish.
-- `read` — only the passages of the page
-  that answer `question`, under their headings (menus, sidebars, headers and
-  footers left out). Use it instead of a snapshot to pull content from a long
-  article or doc page; a page under 8,000 characters comes back whole.
-- `ask` — Jev's judgment of the page in one
-  cheap call: yes/no with the probability of yes, or which of your `options`
-  fits (e.g. "Which page is this?" with `["cart", "checkout", "error page"]`).
-  Good for checking a result or branching. It answers only yes/no or picks
-  one of your options; it can't describe the page ("what controls are
-  visible?" gets nothing useful). Weak at counting, arithmetic and dates; read
-  those with `evaluate`.
+- `read` — only the passages of the page that answer `question`, under their
+  headings (menus, sidebars, headers and footers left out). Use it instead of
+  a snapshot to pull content from a long article or doc page; a page under
+  8,000 characters comes back whole.
+- `ask` — Jev's judgment of the page in one cheap call: yes/no with the
+  probability of yes, or which of your `options` fits (e.g. "Which page is
+  this?" with `["cart", "checkout", "error page"]`). Good for checking a
+  result or branching. It answers only yes/no or picks one of your options;
+  it can't describe the page ("what controls are visible?" gets nothing
+  useful). Weak at counting, arithmetic and dates; read those with `evaluate`.
 
 **Interaction** (all trusted CDP input)
 
-- `act` — runs a
-  whole goal on the server, one cheap Jev decision per step. See "Whole goals
-  with act" below.
-- `click` — by **CSS selector** (or raw
-  coordinates). There is no `uid`. Plain language works too (see below).
-  **It reports what happened**: `{ url, title, navigated, focused, dialog?, hit }`,
-  so you don't need `evaluate` to check where you are. If a popup, cookie
-  banner or overlay covers the target, or the point is off screen, it fails
-  naming what is in the way (`is covered by div#newsletter-popup ...`): close that
-  first (its close button, `Escape`, or removing it with `evaluate`), then
-  click again. `tap`, `swipe` and `press_key` report the same fields; after
+- `act` — runs a whole goal on the server, one cheap Jev decision per step.
+  See "Whole goals with act" below.
+- `click` — by **CSS selector** (or raw coordinates). There is no `uid`.
+  Plain language works too (see below). **It reports what happened**:
+  `{ url, title, navigated, focused, dialog?, hit }`, so you don't need
+  `evaluate` to check where you are. If a popup, cookie banner or overlay
+  covers the target, or the point is off screen, it fails naming what is in
+  the way (`is covered by div#newsletter-popup ...`): close that first (its
+  close button, `Escape`, or removing it with `evaluate`), then click again.
+  `tap`, `swipe` and `press_key` report the same fields; after
   `press_key("Tab")`, `focused` is where focus went. Pass `waitFor`
-  (`{ text }`, `{ selector, state }`, `{ networkIdle: true }`) to have
-  click, tap or press_key return once the page has settled, instead of a fixed
-  pause after it.
-- `tap` — a finger tap (touch and
-  pointer events). Use it instead of click on mobile sessions.
-- `swipe`
-  — a finger swipe from an element, a point or the middle of the screen, e.g.
-  to close a drawer or move a carousel. A short, slow swipe (small `distance`,
-  `durationMs` ~800) drags partway, to check a drawer snaps back.
-- `type` — set `clear: true` to
-  replace existing content. Plain language works here too.
-- `select_option` — dropdowns of any kind:
-  native `<select>`, script-drawn comboboxes, lists without ARIA roles, ones
-  in frames. Look first: without `option` it returns `options` and closes
-  the list, typing and choosing nothing. Then pass `option` copied from that
-  list; it clicks it and returns `confirmed` once the field shows it (a field
-  can show a short form, like "+1" for a country). Never guess option text
-  or probe with a made-up option, and don't hunt for `[role=option]` with
-  `evaluate`. A click or key press that leaves a list open also reports its
-  `options`.
-- `upload_file` — attach a file: copy it into
-  `/var/lib/browser-session-mcp/uploads/` (shared with the server's
-  container; files older than a day are deleted) and pass that `path`, so its
-  bytes never pass through your context. That folder is on praesidium; from
-  another machine, `scp` the file into it first. `name` overrides the file name the
-  page sees. `selector` can be the "Attach" button or label; its hidden file
-  input is used. A drop zone gets the file dropped on it. Check
-  `pageShowsName`. Only a path inside that folder reaches the server; base64
-  `content` with `name` is the fallback when you can't write there.
-- `press_key` — `key` is a name
-  (`Enter`, `Tab`, `ArrowDown`, `Space`, …), a single char, or a combination
-  such as `Shift+Tab` or `Control+a`. Plain language works for `selector`.
-  `repeat: 12` presses it 12 times and returns `focusTrail`, the focused
-  element after each press: a whole focus walk in one call.
+  (`{ text }`, `{ selector, state }`, `{ networkIdle: true }`,
+  `{ download: true }`) to have click, tap or press_key return once the page
+  has settled, instead of a fixed pause after it.
+- `tap` — a finger tap (touch and pointer events). Use it instead of click on
+  mobile sessions.
+- `swipe` — a finger swipe from an element, a point or the middle of the
+  screen, e.g. to close a drawer or move a carousel. A short, slow swipe
+  (small `distance`, `durationMs` ~800) drags partway, to check a drawer snaps
+  back.
+- `type` — set `clear: true` to replace existing content. Plain language
+  works here too.
+- `select_option` — dropdowns of any kind: native `<select>`, script-drawn
+  comboboxes, lists without ARIA roles, ones in frames. Look first: without
+  `option` it returns `options` and closes the list, typing and choosing
+  nothing. Then pass `option` copied from that list; it clicks it and returns
+  `confirmed` once the field shows it (a field can show a short form, like
+  "+1" for a country). Never guess option text or probe with a made-up
+  option, and don't hunt for `[role=option]` with `evaluate`. A click or key
+  press that leaves a list open also reports its `options`.
+- `upload_file` — attach a file: copy it into the shared uploads folder that
+  `upload_file`'s own description names (files older than a day are deleted)
+  and pass that `path`, so its bytes never pass through your context. `name`
+  overrides the file name the page sees. `selector` can be the "Attach"
+  button or label; its hidden file input is used. A drop zone gets the file
+  dropped on it. Check `pageShowsName`. Only a path the server can read
+  reaches it; base64 `content` with `name` is the fallback when you can't
+  write there.
+- `press_key` — `key` is a name (`Enter`, `Tab`, `ArrowDown`, `Space`, …), a
+  single char, or a combination such as `Shift+Tab` or `Control+a`. Plain
+  language works for `selector`. `repeat: 12` presses it 12 times and returns
+  `focusTrail`, the focused element after each press: a whole focus walk in
+  one call.
 - The page's own dialogs (`alert`, `confirm`, "Leave site?") are accepted as
   they open; the next action's result lists them under `answered`. Passkey
   prompts are turned down, so sign-ins fall back to a password or a code.
 - `scroll`, `move_mouse`.
-- `wait_for` —
-  wait for an element (`state: "visible"` or `"hidden"`, e.g. a spinner gone),
-  visible text or a JS `expression` to turn truthy
-  (e.g. `window.dataLayer.length > 3`) before acting on async updates; `ms`
-  alone is a plain pause. No Jev here.
-- `evaluate` — run JS in the page, returns
-  the value. Ideal for bulk extraction and precise DOM queries.
+- `wait_for` — wait for an element (`state: "visible"` or `"hidden"`, e.g. a
+  spinner gone), visible text or a JS `expression` to turn truthy (e.g.
+  `window.dataLayer.length > 3`) before acting on async updates; `ms` alone
+  is a plain pause (up to 25 s), for hosts without timers. No Jev here.
+- `evaluate` — run JS in the page, returns the value. Ideal for bulk
+  extraction and precise DOM queries.
 
 **Per-visit logs** (needs the `listener` daemon) — `list_visits`,
-`list_console_messages`,
-`list_network_requests`.
-These are your evidence for debugging: reproduce the flow, then read the
-console errors and failed requests for the relevant visit. With `details: true`
-(narrow it with `urlContains: "/api/"`) you get request and response headers
-and small JSON or text response bodies, so you can see what an API call sent
-and got back without patching `fetch`; credential headers and keys are masked.
+`list_console_messages`, `list_network_requests`. These are your evidence for
+debugging: reproduce the flow, then read the console errors and failed
+requests for the relevant visit. With `details: true` (narrow it with
+`urlContains: "/api/"`) you get request and response headers and small JSON
+or text response bodies, so you can see what an API call sent and got back
+without patching `fetch`; credential headers and keys are masked.
 
-**Page speed** — `measure_page` reloads (or loads `url`) and
-reports server response, first and largest paint, layout shift, blocking
-time and bytes by type and host, rated good / needs improvement / poor, in
-the session's device and throttling (`configure_session`). Use it instead of
-hand-built PerformanceObserver code.
+**Page speed** — `measure_page` reloads (or loads `url`) and reports server
+response, first and largest paint, layout shift, blocking time and bytes by
+type and host, rated good / needs improvement / poor, in the session's device
+and throttling (`configure_session`). Use it instead of hand-built
+PerformanceObserver code. For what makes a page slow, `start_profiling`,
+reproduce, `stop_profiling`: long tasks split into JS, browser-native and GC
+time, the hottest functions, and a `.cpuprofile`.
 
-**Session settings** — `configure_session` reads stealth,
-humanize, throttling and init scripts; pass any of `stealth`, `humanize`,
+**Session settings** — `configure_session` reads stealth, humanize, CPU and
+network throttling and init scripts; pass any of `stealth`, `humanize`,
 `cpuThrottlingRate`, `network`, `addInitScripts` or `removeInitScripts` to
-change just those. Leave stealth as-is unless a site is tripping bot gates.
-Input is humanized by default (a curved cursor path, a typing rhythm, wheel
-scrolling), so a click takes about half a second; open the session with
-`humanize: false` only when speed matters and the site has no bot detection.
+change just those.
 
-**Human takeover** (needs the `takeover` daemon) — see below.
+- **Stealth is on by default**: pages never see the CDP tell some bot
+  detection (Kasada) looks for, and `evaluate` still reads page globals.
+  Console messages aren't captured in it; open the session with
+  `stealth: false` only when you need `list_console_messages` to debug a page
+  (network logs work either way).
+- Input is humanized by default (a curved cursor path, a typing rhythm, wheel
+  scrolling), so a click takes about half a second; open the session with
+  `humanize: false` (or turn it off here) only when speed matters and the
+  site has no bot detection.
+- For a typical mid-range phone open the session with `useMobileUA: true`,
+  then `cpuThrottlingRate: 4, network: "slow4g"`.
+- Init scripts run before the page's own on every later navigation, to record
+  timings from the very first moment of a load.
+- Remove init scripts and stop throttling when done.
+
+**Human takeover** (needs the `takeover` daemon) — for logins you must not
+perform; see below.
 
 **Saved cookie states** — `save_browser_state`, `load_browser_state`,
-`list_browser_states`, `delete_browser_state`.
+`list_browser_states`, `delete_browser_state` carry a login between sessions,
+and a session opened with a `name` restores its own.
 
 ## Finding and acting on elements
 
@@ -253,10 +288,10 @@ within `timeout` the server retries it as a plain-language goal via Jev
 automatically (a `jev:` prefix skips CSS and goes straight to Jev). Plain
 words like "the login button" can never match as CSS, so they go to Jev after
 one check instead of waiting out the timeout. Every element on a long page is
-reachable. A few hundred milliseconds per resolution, a fraction of a cent. The confirmation names
-what was picked and its confidence; it fails closed (an error, never a
-guess) when unsure or unconfigured, and `wait_for` content first if the
-page is still loading. The loop:
+reachable. A few hundred milliseconds per resolution, a fraction of a cent.
+The confirmation names what was picked and its confidence; it fails closed
+(an error, never a guess) when unsure or unconfigured, and `wait_for` content
+first if the page is still loading. The loop:
 
 1. `take_snapshot` to understand the current page and its interactive elements
    (roles, names, structure).
@@ -271,11 +306,12 @@ page is still loading. The loop:
 4. If a selector is genuinely ambiguous or unavailable, use `evaluate` to query
    the DOM (`document.querySelectorAll`, text matching) and act on the result.
    CSS selectors and plain language both reach into open shadow roots (web
-   components) and same-origin iframes, so try them
-   before measuring rects for `click({ x, y })`; a coordinate click that
-   lands on nothing useful now fails instead of "succeeding".
+   components) and same-origin iframes, so try them before falling back to
+   `click({ x, y })` with a bounding rect measured by `evaluate`; a coordinate
+   click that lands on nothing useful fails instead of "succeeding".
 5. After an action, read its report (`navigated`, `focused`, `dialog`); for
-   async changes, `wait_for` the expected element/text before the next step.
+   navigation or async changes, `wait_for` the expected element/text, then
+   re-`take_snapshot` to confirm before the next step.
 
 ## Whole goals with act
 
@@ -319,21 +355,39 @@ When a flow needs credentials you must not handle (passwords, passkeys, 2FA),
    — returns immediately. **Show the `url` to the user** and ask them to open it
    and log in (they see a live view of the page; credentials go page→Chrome
    directly and never pass through you).
-2. Wait for completion. Each `await_human_takeover({ token })` waits up to 25 s
-   and returns `{ completed, expired, url, title }` in `structuredContent`. One
-   `execute` block can't wait longer than about a minute, so make one or two
-   calls per block and repeat the block until `completed` (if the user says
-   they're done, check once more):
-   ```
-   mcp__executor__execute({ code: `
-     const r = (await tools["browser-session"].await_human_takeover({ token })).structuredContent;
-     return r;   // { completed, expired, url, title }
-   ` })
-   ```
-   `expired: true` means the link ran out; request a new one.
+
+2. Wait for completion: call `await_human_takeover({ token })` again and again
+   until it returns `completed: true`. Each call waits up to `timeout`
+   (default 25 s) and returns
+   `{ completed, opened, watching, expired, url, title }` in its
+   `structuredContent`. Keep each call within your host's per-call limit: one
+   long wait that outlasts it is lost, and the handback with it. If the user
+   says they're done, check once more.
+
+   **`completed: true` is the only signal that the human is finished.** It
+   fires when they press **Hand back** in the takeover page. Don't infer it
+   from the page (a URL change, a logged-in header, a 2FA screen clearing):
+   the human may still be typing, and a takeover left open keeps request
+   bodies out of the network log. `expired: true` means the link ran out;
+   request a new one. If `opened` stays false for a while, the user hasn't
+   seen the link: tell them again instead of polling on.
+
+   While they have the page open, calls that act on the session fail with
+   "takeover page open"; `take_screenshot`, `take_snapshot`, `list_pages` and
+   the log tools still work, and each poll returns the page's `url` and
+   `title`. `close_browser_session` fails the same way while the page is
+   open; once it's closed, closing ends the link. If you were told to return instead of waiting,
+   say so, and when you're resumed confirm with one short
+   `await_human_takeover` before acting. If it isn't completed, ask the user
+   to press Hand back rather than proceeding.
+
 3. Once done, the session is authenticated: continue in the same `sessionId`.
-   A session opened with a `name` has already saved the login; otherwise
-   `save_browser_state({ sessionId, name })` so later sessions skip it.
+   The person may keep watching (`watching: true`) and can take control again
+   at any time. If a call fails with "takeover page open", wait with
+   `await_human_takeover` and the token it names, then carry on. A session
+   opened with a `name` has already saved the login; otherwise
+   `save_browser_state({ sessionId, name })` so later sessions can
+   `load_browser_state` and skip the login entirely.
 
 The link is a bearer credential (default 30 min, `ttlMinutes` 1 to 60): mint it
 only when needed and hand it straight to the user. If a passkey prompt keeps
@@ -346,10 +400,10 @@ swallowing clicks, ask the person to dismiss it in the takeover view.
   the login/cookie value lives.
 - **Prefer `evaluate` for bulk reads** (extracting many values) over dozens of
   individual calls.
-- **Batch calls in one `execute` block** when they're sequential and dependent —
-  fewer round trips, and only the final `return` reaches you.
 - **Reach for logs when something breaks** — `list_console_messages` /
   `list_network_requests` for the failing visit beat guessing.
+- **Be economical.** Batch your reasoning, execute actions sequentially with a
+  single confirming snapshot, and don't re-screenshot when a snapshot suffices.
 
 ## Reporting
 
@@ -375,7 +429,7 @@ Open a new isolated browser session and return its sessionId; call this first, t
 - `device` ("pixel-7" | "galaxy-s23" | "iphone-15" | "iphone-se" | "ipad-air" | "laptop" | "desktop-1080p"): A device preset: its screen size, pixel ratio, User-Agent and, for phones and tablets, a touch screen.
 - `humanize` (boolean): Move, click, type and scroll like a person so bot detection that watches input passes: a curved cursor path with held buttons, a typing rhythm, dropdowns chosen with the keyboard, wheel scrolling.
 - `name` (string): Reuse the open session with this name, or open one with the login saved under it; its login is saved under the name on takeover and close.
-- `stealth` (boolean): Start with stealth on (true) or off (false), as configure_session's `stealth` sets it: on hides the CDP Runtime.enable tell from bot detection, but turns console capture off and runs `evaluate` in an isolated world.
+- `stealth` (boolean): Stealth, on by default: the page never sees the CDP Runtime.enable tell that bot detection (Kasada) looks for.
 - `useMobileUA` (boolean): Emulate a phone: a mobile User-Agent and client hints, mobile device metrics and a touch screen.
 - `userAgent` (string): A User-Agent string to send instead of Chrome's, e.g. a specific phone's; with useMobileUA the session is also a touch phone.
 - `viewport` (object): Window size in CSS pixels, { width, height, deviceScaleFactor? }.
@@ -713,7 +767,7 @@ Read or change a session's settings: stealth, humanized input, CPU and network t
 - `humanize` (boolean): true makes input look human (curved cursor paths, a typing rhythm, wheel scrolling; a click takes about half a second), false makes it instant.
 - `network` (one of several): A preset ("slow3g", "slow4g", "fast4g" as in Chrome DevTools, "offline", or "off" for none) or custom {latencyMs, downloadKbps, uploadKbps}.
 - `removeInitScripts` (string[]): Ids of init scripts to remove, from `initScripts`.
-- `stealth` (boolean): true turns stealth on, false turns it off.
+- `stealth` (boolean): true turns stealth on (the default); false turns console capture on, with the CDP tell some bot detection sees.
 
 ### `request_human_takeover`
 
@@ -786,4 +840,7 @@ List the saved browser states (cookie sets saved by save_browser_state) that loa
 Delete a saved browser state by name, permanently; open sessions that already loaded it keep their cookies.
 
 - `name` (string): Name of the saved state: letters, digits, '.', '_' and '-' only.
+
 <!-- tools:end -->
+
+<!-- guide:end -->
