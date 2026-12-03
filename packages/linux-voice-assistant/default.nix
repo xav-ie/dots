@@ -6,8 +6,10 @@
   autoPatchelfHook,
   fetchFromGitHub,
   iproute2,
+  pipewire,
   python3Packages,
   which,
+  wireplumber,
 }:
 let
   ps = python3Packages;
@@ -61,9 +63,14 @@ ps.buildPythonApplication rec {
     hash = "sha256-n/d5+hwivoInpjrx5Wnv7WGPnyH9xmXFLD4Nvdc3M5A=";
   };
 
-  # A run where Home Assistant matched no command ("Sorry, I couldn't
-  # understand that") ends without speaking: nearly always a false wake.
-  patches = [ ./quiet-no-match.patch ];
+  patches = [
+    # A run where Home Assistant matched no command ("Sorry, I couldn't
+    # understand that") ends without speaking: nearly always a false wake.
+    ./quiet-no-match.patch
+    # --speech-level: speech plays at one loudness whatever the desktop
+    # volume, by moving the sink and the other streams around it with wpctl.
+    ./speech-level.patch
+  ];
 
   # Wake words, sounds and version.txt live at the repo root, beside the module.
   postPatch = ''
@@ -108,12 +115,15 @@ ps.buildPythonApplication rec {
     cp -r sounds wakewords version.txt $out/share/linux-voice-assistant/
   '';
 
-  # netifaces2 finds the default gateway by running `which ip`.
+  # netifaces2 finds the default gateway by running `which ip`; the speech
+  # level runs wpctl and pw-dump.
   makeWrapperArgs = [
     "--prefix PATH : ${
       lib.makeBinPath [
         iproute2
+        pipewire
         which
+        wireplumber
       ]
     }"
   ];
