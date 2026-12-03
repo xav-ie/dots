@@ -91,6 +91,7 @@
             package = pkgs.hyprlock.overrideAttrs (old: {
               patches = (old.patches or [ ]) ++ [
                 ./hyprlock-background-reload.patch
+                ./hyprlock-signal-safe-update.patch
                 ./hyprlock-zink-flush.patch
               ];
             });

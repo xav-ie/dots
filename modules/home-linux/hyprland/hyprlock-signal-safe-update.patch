@@ -1,0 +1,49 @@
+--- a/src/core/hyprlock.cpp
++++ b/src/core/hyprlock.cpp
+@@ -20,6 +20,7 @@
+ #include <cstring>
+ #include <xf86drm.h>
+ #include <algorithm>
++#include <atomic>
+ #include <sdbus-c++/sdbus-c++.h>
+ #include <hyprutils/os/Process.hpp>
+ #include <malloc.h>
+@@ -100,15 +101,14 @@
+     }
+ }
+ 
++// Label updates call getpwuid and malloc, which are not async-signal-safe: running
++// them here deadlocks when the signal lands inside the same lock. Only flag the
++// request; processTimers runs the forced updates on the main loop.
++static std::atomic<bool> g_forceUpdateRequested = false;
++
+ static void handleForceUpdateSignal(int sig) {
+-    if (sig == SIGUSR2) {
+-        for (auto& t : g_pHyprlock->getTimers()) {
+-            if (t->canForceUpdate()) {
+-                t->call(t);
+-                t->cancel();
+-            }
+-        }
+-    }
++    if (sig == SIGUSR2)
++        g_forceUpdateRequested = true;
+ }
+ 
+ static void handlePollTerminate(int sig) {
+@@ -893,6 +893,15 @@
+     auto timerscpy = m_vTimers;
+     m_sLoopState.timersMutex.unlock();
+ 
++    if (g_forceUpdateRequested.exchange(false)) {
++        for (auto& t : timerscpy) {
++            if (t->canForceUpdate()) {
++                t->call(t);
++                t->cancel();
++            }
++        }
++    }
++
+     std::vector<ASP<CTimer>> passed;
+ 
+     for (auto& t : timerscpy) {
