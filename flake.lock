@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "affine": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796334735,
+        "narHash": "sha256-VTziG0if78Btd0cdBCOKTGkLsaIibu47qdeeIufSOoY=",
+        "owner": "xav-ie",
+        "repo": "AFFiNE",
+        "rev": "4adf3302d512b5e554113d851f8944f40cbad61a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xav-ie",
+        "ref": "dots/v0.27.4",
+        "repo": "AFFiNE",
+        "type": "github"
+      }
+    },
     "ags": {
       "inputs": {
         "astal": [
@@ -2043,6 +2064,7 @@
     },
     "root": {
       "inputs": {
+        "affine": "affine",
         "ags": "ags",
         "ags-bundle": "ags-bundle",
         "alacritty-theme": "alacritty-theme",
