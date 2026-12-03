@@ -1,6 +1,8 @@
 {
   description = "Xavier's NixOS";
   inputs = {
+    affine.url = "github:xav-ie/AFFiNE?ref=dots/v0.27.4";
+    affine.inputs.nixpkgs.follows = "nixpkgs";
     ags-bundle.url = "github:xav-ie/ags-bundle";
     ags-bundle.inputs.ags.follows = "ags";
     ags-bundle.inputs.nixpkgs.follows = "nixpkgs";
