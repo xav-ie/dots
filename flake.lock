@@ -2554,11 +2554,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792501393,
-        "narHash": "sha256-XvuM+r4UtBzGfbxO6Hp9Aa0BCevUds1hUvdnWrl0dzc=",
+        "lastModified": 1796328346,
+        "narHash": "sha256-8L68cmlYJGXcnITyeXEu3zXXQaeX2GpuLLF+qpf5onM=",
         "owner": "xav-ie",
         "repo": "wyoming-kitten",
-        "rev": "d727e90306a1833da3d8e19f391bc4f5d691da32",
+        "rev": "9c14636d67ea1dbbdf5ffb83c49b3b3ad2a46b1b",
         "type": "github"
       },
       "original": {

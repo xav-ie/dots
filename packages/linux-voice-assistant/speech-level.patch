@@ -1,0 +1,190 @@
+diff -uN -r a/linux_voice_assistant/__main__.py b/linux_voice_assistant/__main__.py
+--- a/linux_voice_assistant/__main__.py	2026-12-03 15:01:55.082847441 -0500
++++ b/linux_voice_assistant/__main__.py	2026-12-03 15:01:55.098771315 -0500
+@@ -67,6 +67,11 @@
+         help="Name for the audio output device (see --list-output-devices)",
+     )
+     parser.add_argument(
++        "--speech-level",
++        type=float,
++        help="Play speech, announcements and sounds at this default sink volume (wpctl scale, 0-1), whatever the desktop volume",
++    )
++    parser.add_argument(
+         "--music-output-device",
+         help="mpv name for the music/media output device (defaults to --audio-output-device)",
+     )
+@@ -424,7 +429,7 @@
+         active_wake_words=active_wake_words,
+         stop_word=stop_model,
+         music_player=MpvMediaPlayer(device=args.music_output_device or args.audio_output_device),
+-        tts_player=MpvMediaPlayer(device=args.audio_output_device),
++        tts_player=MpvMediaPlayer(device=args.audio_output_device, speech_level=args.speech_level),
+         wakeup_sound=args.wakeup_sound,
+         start_listening_sound=args.start_listening_sound,
+         timer_finished_sound=args.timer_finished_sound,
+diff -uN -r a/linux_voice_assistant/mpv_player.py b/linux_voice_assistant/mpv_player.py
+--- a/linux_voice_assistant/mpv_player.py	2026-12-03 15:01:55.082847441 -0500
++++ b/linux_voice_assistant/mpv_player.py	2026-12-03 15:01:55.098338397 -0500
+@@ -14,9 +14,9 @@
+     delegates all playback logic to LibMpvPlayer.
+     """
+ 
+-    def __init__(self, device: str | None = None) -> None:
++    def __init__(self, device: str | None = None, speech_level: float | None = None) -> None:
+         self._log = logging.getLogger(self.__class__.__name__)
+-        self._player = LibMpvPlayer(device=device)
++        self._player = LibMpvPlayer(device=device, speech_level=speech_level)
+         self._done_callback: Optional[Callable[[], None]] = None
+         self._playlist: List[str] = []
+ 
+diff -uN -r a/linux_voice_assistant/player/libmpv.py b/linux_voice_assistant/player/libmpv.py
+--- a/linux_voice_assistant/player/libmpv.py	2026-12-03 15:01:55.082847441 -0500
++++ b/linux_voice_assistant/player/libmpv.py	2026-12-03 15:01:55.097977520 -0500
+@@ -5,6 +5,7 @@
+ import mpv
+ 
+ from linux_voice_assistant.player.base import AudioPlayer
++from linux_voice_assistant.player.speech_level import SpeechLevel
+ from linux_voice_assistant.player.state import PlayerState
+ 
+ 
+@@ -18,7 +19,7 @@
+     - volume handling with ducking support
+     """
+ 
+-    def __init__(self, device: Optional[str] = None) -> None:
++    def __init__(self, device: Optional[str] = None, speech_level: Optional[float] = None) -> None:
+         self._log = logging.getLogger(self.__class__.__name__)
+         self._state: PlayerState = PlayerState.IDLE
+         self._state_lock = threading.Lock()
+@@ -40,6 +41,13 @@
+         if device:
+             self._mpv["audio-device"] = device
+ 
++        # Speech at a fixed loudness: the stream is named so it can be told
++        # apart from every other mpv.
++        self._speech_level: Optional[SpeechLevel] = None
++        if speech_level is not None:
++            self._mpv["audio-client-name"] = "linux-voice-assistant-speech"
++            self._speech_level = SpeechLevel(speech_level, "linux-voice-assistant-speech")
++
+         # Pre-buffer audio before the sink starts clocking samples out.
+         # The default (0.2 s) is too tight for short notification sounds on
+         # PulseAudio/PipeWire: the sink stream takes a few ms to initialise
+@@ -80,6 +88,8 @@
+             self._log.debug("play: current_state=%s", self._state)
+             self._done_callback = done_callback
+             self._set_state(PlayerState.LOADING)
++        if self._speech_level is not None:
++            self._speech_level.begin()
+         self._mpv.pause = stop_first
+         self._mpv.play(url)
+ 
+@@ -159,6 +169,10 @@
+     def _on_end_file(self, event) -> None:
+         callback: Optional[Callable[[], None]] = None
+ 
++        # End of file comes while audio-buffer (0.8 s) is still playing.
++        if self._speech_level is not None:
++            self._speech_level.end(1.2)
++
+         with self._state_lock:
+             # mpv events: event.data is a MpvEventEndFile object with a 'reason' attribute
+             # The reason is an integer constant (see mpv.END_FILE_REASON_*)
+diff -uN -r a/linux_voice_assistant/player/speech_level.py b/linux_voice_assistant/player/speech_level.py
+--- a/linux_voice_assistant/player/speech_level.py	1969-12-31 19:00:00.000000000 -0500
++++ b/linux_voice_assistant/player/speech_level.py	2026-12-03 15:01:55.085847428 -0500
+@@ -0,0 +1,93 @@
++"""Plays speech at one loudness, whatever the desktop volume is.
++
++The default sink's volume is mostly the sound card's hardware mixer, applied
++after PipeWire's mix, so a stream can't be boosted past it without clipping.
++While speech plays, a sink quieter than the speech level is raised to it and
++every other output stream is lowered by the same factor, so they sound
++unchanged; a louder sink stays put and only the speech stream is lowered.
++Everything is put back afterwards. wpctl volumes are cubic, so ratios of them
++are ratios of loudness.
++"""
++
++import json
++import logging
++import subprocess
++import threading
++from typing import List, Optional, Tuple
++
++_LOG = logging.getLogger(__name__)
++SINK = "@DEFAULT_AUDIO_SINK@"
++
++
++def _wpctl(*args: str) -> str:
++    return subprocess.run(["wpctl", *args], capture_output=True, text=True, timeout=2, check=True).stdout
++
++
++def _volume(target: str) -> float:
++    # "Volume: 0.30" or "Volume: 0.30 [MUTED]"
++    return float(_wpctl("get-volume", target).split()[1])
++
++
++class SpeechLevel:
++    def __init__(self, level: float, client_name: str) -> None:
++        self.level = level
++        self.client_name = client_name
++        self._lock = threading.Lock()
++        self._saved: Optional[List[Tuple[str, float]]] = None
++        self._timer: Optional[threading.Timer] = None
++
++    def _streams(self) -> Tuple[List[str], List[str]]:
++        dump = subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=3, check=True).stdout
++        own, others = [], []
++        for node in json.loads(dump):
++            props = (node.get("info") or {}).get("props") or {}
++            if props.get("media.class") == "Stream/Output/Audio":
++                (own if props.get("application.name") == self.client_name else others).append(str(node["id"]))
++        return own, others
++
++    def begin(self) -> None:
++        """Set the speech level before playback; a no-op while it is already set."""
++        with self._lock:
++            if self._timer is not None:
++                self._timer.cancel()
++                self._timer = None
++            if self._saved is not None:
++                return
++            saved: List[Tuple[str, float]] = []
++            try:
++                sink = _volume(SINK)
++                own, others = self._streams()
++                if sink < self.level:
++                    for node in others:
++                        v = _volume(node)
++                        saved.append((node, v))
++                        _wpctl("set-volume", node, f"{v * sink / self.level:.4f}")
++                    saved.append((SINK, sink))
++                    _wpctl("set-volume", SINK, f"{self.level:.4f}")
++                else:
++                    for node in own:
++                        saved.append((node, _volume(node)))
++                        _wpctl("set-volume", node, f"{self.level / sink:.4f}")
++            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
++                _LOG.exception("Could not set the speech level")
++            self._saved = saved
++
++    def end(self, delay: float) -> None:
++        """Put volumes back once mpv's buffered audio has played out."""
++        with self._lock:
++            if self._saved is None or self._timer is not None:
++                return
++            self._timer = threading.Timer(delay, self._restore)
++            self._timer.daemon = True
++            self._timer.start()
++
++    def _restore(self) -> None:
++        with self._lock:
++            self._timer = None
++            saved, self._saved = self._saved or [], None
++            # The sink first, then the streams it made room for, so nothing spikes.
++            for target, volume in reversed(saved):
++                try:
++                    _wpctl("set-volume", target, f"{volume:.4f}")
++                except (OSError, subprocess.SubprocessError):
++                    _LOG.exception("Could not restore the volume of %s", target)

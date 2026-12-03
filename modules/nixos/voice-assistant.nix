@@ -47,6 +47,8 @@
             "--wake-model computah"
             "--preferences-file %S/linux-voice-assistant/preferences.json"
             "--download-dir %S/linux-voice-assistant/local"
+            # Speech as loud as the desktop at 50%, whatever the desktop volume.
+            "--speech-level 0.5"
           ];
           StateDirectory = "linux-voice-assistant";
           Restart = "on-failure";
