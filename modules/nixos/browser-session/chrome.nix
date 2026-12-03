@@ -60,6 +60,9 @@
           "--pod=${cfg.pod}"
           # GPU device nodes plus the driver libraries under /run/opengl-driver.
           "--device=nvidia.com/gpu=all"
+          # Podman's default of 2048 tasks ran out at about 20 sessions:
+          # Chrome could no longer start threads and hung instead of exiting.
+          "--pids-limit=16384"
         ];
       };
 

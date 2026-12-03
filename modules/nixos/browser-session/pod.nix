@@ -75,6 +75,9 @@
           # Agent sessions go idle between runs but shouldn't pin a core
           # overnight; reap sooner than the 24h upstream default.
           reaper.maxIdleHours = 2;
+          # Each sweep first checks Chrome still answers (restarting it when
+          # not, server.nix) and takes about 250 ms, so run it often.
+          reaper.interval = "5min";
         };
 
         # Pinned to the ids first allocated, which own the existing profile in
