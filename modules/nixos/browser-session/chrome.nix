@@ -52,6 +52,9 @@
           "${cfg.chrome.dataDir}:${cfg.chrome.dataDir}"
           # Chrome reads it for its policy client; the host unit saw it too.
           "/etc/machine-id:/etc/machine-id:ro"
+          # Sessions' downloads, at the path the server expects them
+          # (CHROME_DOWNLOADS_DIR defaults to $STATE_DIR/downloads).
+          "${cfg.stateDir}/downloads:${cfg.stateDir}/downloads"
         ];
         extraOptions = [
           "--pod=${cfg.pod}"
@@ -59,6 +62,14 @@
           "--device=nvidia.com/gpu=all"
         ];
       };
+
+      # The server (root) makes a folder per session in it and renames the
+      # finished files; Chrome's user writes the files. A default ACL gives
+      # Chrome those per-session folders too.
+      systemd.tmpfiles.rules = [
+        "d ${cfg.stateDir}/downloads 0750 root root -"
+        "a+ ${cfg.stateDir}/downloads - - - - user:${uid}:rwx,default:user:${uid}:rwx,mask::rwx,default:mask::rwx"
+      ];
 
       systemd.services."podman-${name}" = {
         after = [ "browser-session-pod.service" ];
