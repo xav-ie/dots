@@ -117,6 +117,22 @@ update:
     # 403 by silently reusing its *cached* HEAD — so inputs appear up to date
     # while actually being pinned days behind, with no non-zero exit.
     nix flake update --option access-tokens $"github.com=(gh auth token)"
+    # A new browser-session may bring new tools: refresh the agent doc's reference.
+    just agent-doc
+
+# splice browser-session's generated tool reference (from the locked input)
+# into the navigator agent doc; `nix flake check` fails when it's stale
+agent-doc:
+    #!/usr/bin/env nu
+    let input = (nix flake archive --json | from json | get inputs.browser-session-mcp.path)
+    let reference = (open --raw $"($input)/plugin/agents/tool-reference.md" | str trim --right)
+    let doc_path = "modules/claude/agents/browser-session-navigator.md"
+    let doc = (open --raw $doc_path)
+    let start = "<!-- tools:start (generated from the tool definitions; see src/agent_doc.rs) -->"
+    let end = "<!-- tools:end -->"
+    let head = ($doc | split row $start | first)
+    let tail = ($doc | split row $end | last)
+    $"($head)($start)\n\n($reference)\n($end)($tail)" | save --force --raw $doc_path
 
 # update input nixpkgs-bleeding
 bleed:
