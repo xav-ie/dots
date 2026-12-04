@@ -86,7 +86,10 @@
         users.groups.chrome-headless.gid = 981;
 
         # Recreated on every start so a change to the flags below takes effect;
-        # the containers are PartOf this unit and restart with it.
+        # the containers are PartOf this unit and restart with it. No host
+        # /etc/hosts: it maps every local subdomain to loopback, which inside
+        # the pod is the pod itself, so Chrome resolves them through DNS and
+        # reaches them the way any visitor does.
         systemd.services.browser-session-pod = {
           after = [ "podman.service" ];
           requires = [ "podman.service" ];
@@ -98,7 +101,7 @@
           };
           script = ''
             ${podman} pod rm --force --ignore ${cfg.pod}
-            ${podman} pod create --name ${cfg.pod}
+            ${podman} pod create --name ${cfg.pod} --no-hosts
           '';
         };
       };
