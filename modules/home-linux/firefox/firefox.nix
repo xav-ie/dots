@@ -118,7 +118,7 @@
           [ -n "$db" ] || exit 0
 
           # `path` is absolute (IsRelative=0) or relative to the firefox dir.
-          ${pkgs.sqlite}/bin/sqlite3 "file:$db?mode=ro&immutable=1" \
+          ${pkgs.sqlite}/bin/sqlite3 -init /dev/null "file:$db?mode=ro&immutable=1" \
             "SELECT path FROM Profiles;" | while IFS= read -r path; do
             case "$path" in
               /*) profile="$path" ;;

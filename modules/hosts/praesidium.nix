@@ -1,4 +1,4 @@
-# praesidium — desktop tower (x86_64-linux, NVIDIA).
+# praesidium — desktop tower (x86_64-linux, Intel iGPU desktop + NVIDIA offload).
 { config, inputs, ... }:
 let
   flakeModules = config.flake.modules;
@@ -12,8 +12,8 @@ in
         flakeModules.nixos.linux
         flakeModules.nixos.praesidium
         inputs.disko.nixosModules.disko
-        inputs.hardware.nixosModules.common-cpu-intel-cpu-only
-        inputs.hardware.nixosModules.common-gpu-nvidia-nonprime
+        inputs.hardware.nixosModules.common-cpu-intel
+        inputs.hardware.nixosModules.common-gpu-nvidia
         inputs.hardware.nixosModules.common-pc-ssd
         inputs.virtual-headset.nixosModules.default
         inputs.home-manager.nixosModules.home-manager

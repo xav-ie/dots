@@ -35,17 +35,19 @@ const setShader = (value: string) => {
   ];
 };
 
-const shaderSource = (warmth: number, bright: number) => `precision highp float;
-varying vec2 v_texcoord;
+const shaderSource = (warmth: number, bright: number) => `#version 300 es
+precision highp float;
+in vec2 v_texcoord;
 uniform sampler2D tex;
+out vec4 fragColor;
 void main() {
-    vec4 c = texture2D(tex, v_texcoord);
+    vec4 c = texture(tex, v_texcoord);
     float redFactor = ${(warmth / 100).toFixed(2)};
     vec3 redResult = mix(c.rgb, vec3(c.r, 0.0, 0.0), redFactor);
     vec3 linear = pow(redResult, vec3(2.2));
     linear *= ${(bright / 100).toFixed(2)};
     vec3 srgb = pow(linear, vec3(1.0/2.2));
-    gl_FragColor = vec4(srgb, c.a);
+    fragColor = vec4(srgb, c.a);
 }
 `;
 

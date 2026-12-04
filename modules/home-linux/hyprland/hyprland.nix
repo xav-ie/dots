@@ -27,40 +27,14 @@
       };
 
       config = {
-        # There is lots of weird edge cases listed here:
-        # https://wiki.hyprland.org/Nvidia/#how-to-get-hyprland-to-possibly-work-on-nvidia
         home.sessionVariables = {
-          GBM_BACKEND = "nvidia-drm";
-          LIBVA_DRIVER_NAME = "nvidia";
-          # Route Mesa GL through zink (Vulkan → NVIDIA) instead of llvmpipe. On
-          # wlroots/NVIDIA every Wayland client's EGL display comes from Mesa
-          # (NVIDIA's vendor doesn't offer the Wayland platform at all), and Mesa
-          # has no native driver for this GPU — so without this every GL app
-          # software-renders on the CPU. Measured on ghostty: 146% CPU on
-          # llvmpipe vs a few percent on zink.
-          MESA_LOADER_DRIVER_OVERRIDE = "zink";
-          MOZ_DISABLE_RDD_SANDBOX = "1";
+          # The desktop renders on the iGPU; the NVIDIA card is listed second so
+          # its outputs still work. Symlinks come from udev in _praesidium-body.nix.
+          AQ_DRM_DEVICES = "/dev/dri/intel-igpu:/dev/dri/nvidia-dgpu";
+          LIBVA_DRIVER_NAME = "iHD";
           NIXOS_OZONE_WL = "1";
-          # direct: elFarto exports the decoded NVDEC surface as a block-linear
-          # dma-buf that zink imports zero-copy. This needs the zink import fix in
-          # mesaMain (zink-nvidia-import-no-export.patch): without it zink requested
-          # export handles on the imported dma-buf, which flips NVIDIA's tiling kind
-          # so the surface reads back as zero (solid green video). With the patch,
-          # HW video decode works on native Wayland with correct colors.
-          NVD_BACKEND = "direct"; # github:elFarto
-          WLR_NO_HARDWARE_CURSORS = "1";
-          WLR_RENDERER_ALLOW_SOFTWARE = "1";
           XCURSOR_SIZE = "24";
           XDG_SESSION_TYPE = "wayland";
-          __GLX_VENDOR_LIBRARY_NAME = "nvidia";
-        };
-
-        # Systemd user services never source ~/.profile, so hypridle — and the
-        # hyprlock it spawns — otherwise runs without the GL vars above: Mesa
-        # finds no driver for the NVIDIA pci id and gbm can't allocate, so the
-        # lock screen renders nothing at all.
-        systemd.user.sessionVariables = {
-          inherit (config.home.sessionVariables) GBM_BACKEND MESA_LOADER_DRIVER_OVERRIDE;
         };
 
         home.pointerCursor = {
@@ -92,7 +66,6 @@
               patches = (old.patches or [ ]) ++ [
                 ./hyprlock-background-reload.patch
                 ./hyprlock-signal-safe-update.patch
-                ./hyprlock-zink-flush.patch
               ];
             });
             settings = {
@@ -269,8 +242,7 @@
                 before_sleep_cmd = "loginctl lock-session";
                 # prevent having to press key twice
                 after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-                # pidof guard: a second hyprlock racing the first for the GPU fails
-                # zink's vkCreateDevice and falls back to llvmpipe (~2 cores, fans).
+                # pidof guard: never stack a second hyprlock on the first.
                 # hyprlock never sets logind's LockedHint, which dayflow-linux
                 # reads to stop capturing, so it is set around hyprlock here.
                 lock_cmd = "${pkgs.writeShellScript "lock" ''

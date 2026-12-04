@@ -18,40 +18,8 @@
     in
     {
       config = {
-        # Linux takes bleeding's 1.3.1 (nixpkgs is on 1.2.3), run on Xwayland
-        # against NVIDIA's native GL.
-        #
-        # Why not native Wayland: every Wayland client's EGL comes from Mesa
-        # (NVIDIA's vendor doesn't offer the Wayland platform), and Mesa has no
-        # native driver for this GPU — so it's zink or llvmpipe. Ghostty's cell
-        # draw (instanced 4-vertex TRIANGLE_STRIP with an SSBO bound in the
-        # vertex *and* fragment stages) hard-faults the GPU through zink here:
-        # NVRM Xid 69, graphics-engine class error on Ampere class 0xc797,
-        # after which the window never repaints — it reads as dead keyboard
-        # input. Confirmed by tracing zink's draw stream at boot. llvmpipe
-        # avoids the fault but burns ~250-400% CPU.
-        #
-        # On the X11 platform NVIDIA's EGL *does* serve us, so Xwayland gets
-        # real GPU acceleration and can't hit the zink bug at all. Both vars are
-        # needed: without the vendor pin Mesa wins on X11 and we land back on
-        # llvmpipe. Trade-off is Xwayland's usual caveats (scaling, IME).
-        # Revisit once the upstream zink/NVIDIA bug is fixed.
         programs.ghostty.package =
-          if pkgs.stdenv.hostPlatform.isLinux then
-            pkgs.symlinkJoin {
-              name = "ghostty-nvidia-x11";
-              paths = [ pkgs.pkgs-bleeding.ghostty ];
-              nativeBuildInputs = [ pkgs.makeWrapper ];
-              postBuild = ''
-                wrapProgram $out/bin/ghostty \
-                  --set GDK_BACKEND x11 \
-                  --set __EGL_VENDOR_LIBRARY_FILENAMES \
-                    /run/opengl-driver/share/glvnd/egl_vendor.d/10_nvidia.json
-              '';
-              inherit (pkgs.pkgs-bleeding.ghostty) meta;
-            }
-          else
-            pkgs.ghostty;
+          if pkgs.stdenv.hostPlatform.isLinux then pkgs.pkgs-bleeding.ghostty else pkgs.ghostty;
 
         xdg.configFile = lib.mkMerge [
           # Common config for all platforms
@@ -60,10 +28,8 @@
               ''
                 # vim: set ft=sh:
                 # Empty values reset the configuration to the default value
-                ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
-                  custom-shader = shaders/watersubtle-darwin.glsl
-                  custom-shader-animation = true''}
-                ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "background-opacity = 0.95"}
+                custom-shader = shaders/watersubtle.glsl
+                custom-shader-animation = true
                 # io_uring waits count as iowait, so an idle ghostty read as ~40% I/O
                 # pressure; epoll performs the same without skewing system stats.
                 ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "async-backend = epoll"}
@@ -81,10 +47,18 @@
             # by David Hoskins.
             # https://www.youtube.com/channel/UCeWx-VDFmo0KpNE5RQjhfSw/featured
             # Original water turbulence effect by joltz0r
-            "${ghostty-dir}/shaders/watersubtle-darwin.glsl".source =
-              config.lib.file.mkOutOfStoreSymlink "${ghosttyPath}/shaders/watersubtle-darwin.glsl";
-            "${ghostty-dir}/shaders/watersubtle-linux.glsl".source =
-              config.lib.file.mkOutOfStoreSymlink "${ghosttyPath}/shaders/watersubtle-linux.glsl";
+            # Mesa on Linux renders the same caustics about 6x brighter than Metal does on macOS.
+            "${ghostty-dir}/shaders/watersubtle.glsl" =
+              if pkgs.stdenv.hostPlatform.isLinux then
+                {
+                  text =
+                    builtins.replaceStrings [ "caustic_opacity = 0.075;" ] [ "caustic_opacity = 0.015;" ]
+                      (builtins.readFile ./shaders/watersubtle.glsl);
+                }
+              else
+                {
+                  source = config.lib.file.mkOutOfStoreSymlink "${ghosttyPath}/shaders/watersubtle.glsl";
+                };
             "${ghostty-dir}/shaders/worley.glsl".source =
               config.lib.file.mkOutOfStoreSymlink "${ghosttyPath}/shaders/worley.glsl";
             "${ghostty-dir}/themes/XLight".source =
