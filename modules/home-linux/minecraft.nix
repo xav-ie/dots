@@ -14,6 +14,8 @@
         Env = ''"{\"SDL_VIDEO_ALLOW_SCREENSAVER\":\"1\"}"'';
         MinMemAlloc = 1024;
         MaxMemAlloc = 8192;
+        # Render on the 3060 Ti through PRIME offload; the desktop runs on the iGPU.
+        UseDiscreteGpu = true;
       };
     };
   };

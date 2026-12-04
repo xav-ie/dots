@@ -205,22 +205,6 @@ in
       speechd = prev.speechd.override {
         espeak = final.espeak-ng.override { mbrolaSupport = false; };
       };
-      # nixpkgs pins nvidia-vaapi-driver 0.0.14; 0.0.17+ has the per-plane block
-      # height + decode-sync fixes needed for stable NVDEC decode under zink/
-      # WebRender. Must be an overlay, not an extraPackages entry: the nixos
-      # nvidia module appends `pkgs.nvidia-vaapi-driver` itself, so anything else
-      # leaves two versions in /run/opengl-driver. Keep the nixpkgs derivation
-      # (system glibc) and just bump src — bleeding's own build links a newer
-      # glibc and won't load on this system.
-      nvidia-vaapi-driver = prev.nvidia-vaapi-driver.overrideAttrs (_: {
-        version = "0.0.18";
-        src = final.fetchFromGitHub {
-          owner = "elFarto";
-          repo = "nvidia-vaapi-driver";
-          rev = "v0.0.18";
-          hash = "sha256-cEEPRKoWtNXk8LsDbkhNjnIY7UD1rfYbv2Q6ThG0YLg=";
-        };
-      });
       # Ahead of nixpkgs (2026.10.3 on master) to pick up 2026.10.5, whose
       # go.mod wants go >= 1.27.3 (the pin has 1.27.2). Drop once the pin
       # carries both.

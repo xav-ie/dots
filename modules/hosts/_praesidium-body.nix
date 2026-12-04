@@ -90,9 +90,15 @@ in
         "nvidia_modeset"
         "nvidia_drm"
         "nvidia_uvm"
+        # CPU temperatures and the MSI board's fan headers (NCT6687 Super I/O)
+        "coretemp"
+        "nct6687"
       ];
       kernelPackages = pkgs.pkgs-bleeding.linuxPackages_latest;
-      extraModulePackages = with config.boot.kernelPackages; [ v4l2loopback.out ];
+      extraModulePackages = with config.boot.kernelPackages; [
+        v4l2loopback.out
+        nct6687d
+      ];
       extraModprobeConfig = ''
         # exclusive_caps: Skype, Zoom, Teams etc. will only show device when actually streaming
         # card_label: Name of virtual camera, how it'll show up in Skype, Zoom, Teams
@@ -250,6 +256,7 @@ in
     # };
 
     programs = {
+      coolercontrol.enable = true;
       ydotool.enable = true;
       # installs a special kernel module to enable tracing
       sysdig.enable = true;
@@ -260,7 +267,12 @@ in
 
     hardware = {
       enableAllFirmware = true;
-      graphics = import ./_praesidium/graphics.nix pkgs;
+      graphics = {
+        enable = true;
+        # Nothing here runs 32-bit GL (Flatpak apps bring their own runtime).
+        enable32Bit = false;
+      };
+      intelgpu.vaapiDriver = "intel-media-driver";
       nvidia = {
         modesetting.enable = true;
         # allows systemd to better control nvidia card
@@ -268,20 +280,15 @@ in
         # it also sets up systemd to properly suspend, hibernate, and resume
         # https://download.nvidia.com/XFree86/Linux-x86_64/515.65.01/README/powermanagement.html
         powerManagement.enable = true;
-        # only available if your CPU has integrated graphics
-        # I was a doofus and did not buy one with that
-        # prime = {
-        #   offload = {
-        #     enable = true;
-        #     enableOffloadCmd = true;
-        #   };
-        #   # 01:00.0 VGA compatible controller: NVIDIA Corporation GA104
-        #   # [GeForce RTX 3060 Ti Lite Hash Rate] (rev a1)
-        #   nvidiaBusId = "PCI:1:0:0";
-        #   # darn it, I will have to remember to buy a cpu with integrated
-        #   # graphics next time (;´༎ຶД༎ຶ`)
-        #   intelBusId = "N/A";
-        # };
+        # The desktop runs on the i7-11700's UHD 750; `nvidia-offload <cmd>` runs on the 3060 Ti.
+        prime = {
+          offload = {
+            enable = true;
+            enableOffloadCmd = true;
+          };
+          intelBusId = "PCI:0:2:0";
+          nvidiaBusId = "PCI:1:0:0";
+        };
         # Open kernel modules (nvidia-open). Required on bleeding kernels: nixpkgs
         # only builds the proprietary .bin module for kernels NVIDIA's closed
         # source has caught up to, but the open module tracks new kernels
@@ -292,10 +299,6 @@ in
         open = true;
         gsp.enable = true;
         nvidiaSettings = true;
-        # latest (610.x), not production (595.84): 610's Vulkan driver imports
-        # externally-allocated (NVDEC) block-linear dma-bufs correctly, which is
-        # what Firefox HW video decode through zink needs — on 595.84 those
-        # frames come back green.
         package = config.boot.kernelPackages.nvidiaPackages.latest;
         # forceFullCompositionPipeline = true;
       };
@@ -342,8 +345,17 @@ in
       xserver = {
         xkb.layout = "us";
         xkb.variant = "";
-        videoDrivers = [ "nvidia" ];
+        videoDrivers = [
+          "modesetting"
+          "nvidia"
+        ];
       };
+
+      # Stable names for Hyprland's AQ_DRM_DEVICES; card numbers shuffle between boots.
+      udev.extraRules = ''
+        KERNEL=="card*", SUBSYSTEM=="drm", ENV{ID_PATH}=="pci-0000:00:02.0", SYMLINK+="dri/intel-igpu"
+        KERNEL=="card*", SUBSYSTEM=="drm", ENV{ID_PATH}=="pci-0000:01:00.0", SYMLINK+="dri/nvidia-dgpu"
+      '';
 
       # WhisperX batch transcription + diarization, https://whisperx.lalala.casa.
       # Disabled: the scribe streaming service + extension-side active-speaker
@@ -387,6 +399,12 @@ in
     # NetworkManager-wait-online blocks boot unnecessarily - network services
     # already have proper After=network-online.target dependencies
     systemd.services.NetworkManager-wait-online.wantedBy = lib.mkForce [ ];
+
+    # Seed CoolerControl's fan curves on a fresh install; the daemon owns and rewrites
+    # this file afterwards, so changes made in the app are copied back here by hand.
+    systemd.services.coolercontrold.preStart = ''
+      [ -e /etc/coolercontrol/config.toml ] || install -Dm644 ${./_praesidium/coolercontrol.toml} /etc/coolercontrol/config.toml
+    '';
 
     # Just don't change this. There is never a good reason to change this as all updates still
     # apply and changing this just messes things up. It is a state tracker

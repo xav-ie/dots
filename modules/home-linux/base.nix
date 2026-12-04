@@ -93,11 +93,7 @@
               "--ignore-gpu-blocklist"
               "--enable-gpu-rasterization"
               "--enable-zero-copy"
-              # feature flags updated for Chromium 131+ (old Vaapi* names were renamed)
-              # VaapiOnNvidiaGPUs is required for NVIDIA VA-API/NVDEC support
-              "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,VaapiOnNvidiaGPUs,VaapiIgnoreDriverChecks,UseMultiPlaneFormatForHardwareVideo"
-              # omit --use-gl/--use-angle to let Chromium pick the default (egl-angle,angle=opengl)
-              # opengles is blocked on NVIDIA; vulkan causes render pass stalls with video apps
+              "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder,UseMultiPlaneFormatForHardwareVideo"
             ];
           };
           rbw.enable = true; # unofficial bitwarden client
