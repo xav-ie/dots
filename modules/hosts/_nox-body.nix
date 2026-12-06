@@ -293,12 +293,13 @@ in
           ''
             # Application-driven window management - static list avoids imap1/concatStringsSep overhead
             lcmd - 1 : ${focus} Ghostty
-            lcmd - 2 : ${focus} Firefox
+            lcmd - 2 : ${focus} Search
+            lcmd - 3 : ${focus} Firefox
+            lcmd - 4 : ${focus} "Google Chrome"
             # Zoom is slow to launch and a pain to quit, so confirm first when it
             # isn't already running. Enter = open, Escape = cancel (exit 1).
-            lcmd - 3 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} zoom.us
-            lcmd - 4 : ${focus} Finder
-            lcmd - 5 : ${focus} "Google Chrome"
+            lcmd - 5 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} zoom.us
+            lcmd - 6 : ${focus} Finder
             lcmd - 7 : ${focus} "System Settings"
 
             ctrl + alt - h : yabai -m space --focus prev
@@ -328,7 +329,7 @@ in
              yabai -m window --grid 4:4:1:1:2:2
 
             # Straight into Spotlight's Clipboard history (Spotlight's own cmd+4 tab).
-            # Right-cmd device bit (0x10) so it doesn't hit our own `lcmd - 4` (Finder);
+            # Right-cmd device bit (0x10) so it doesn't hit our own `lcmd - 4` (Chrome);
             # `skhd -k "rcmd - 4"` drops the cmd flag and just types "4".
             ctrl + alt - v : /usr/bin/osascript -l JavaScript ${spotlight-clipboard}
 
