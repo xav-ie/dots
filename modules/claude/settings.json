@@ -26,7 +26,8 @@
   "env": {
     "CC_BROWSER_CELL": "9x20",
     "CLAUDE_CODE_FORCE_STRIKETHROUGH": "1",
-    "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"
+    "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1",
+    "CLAUDE_CODE_NO_FLICKER": "1"
   },
   "extraKnownMarketplaces": {
     "runpod": {
