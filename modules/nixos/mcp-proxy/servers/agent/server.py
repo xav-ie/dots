@@ -1,9 +1,12 @@
 """MCP server: run prompts on a model backend, inline or in the background.
 
-The only backend is Claude Code (`claude -p`) on the Claude subscription, with
+Prompts run on Claude Code (`claude -p`) on the Claude subscription, with
 auth from CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`). It runs with every
 tool disabled and a minimal environment, so neither the prompt nor its data can
 reach the other backends' secrets in this container.
+
+`jev` asks TypeSafe's Jev decision model (TYPESAFE_API_KEY) for choices and
+yes/no judgments, many questions in one cheap call; it cannot write text.
 """
 
 import asyncio
@@ -11,6 +14,8 @@ import json
 import logging
 import os
 import time
+import urllib.error
+import urllib.request
 import uuid
 
 from mcp.server.fastmcp import FastMCP
@@ -18,6 +23,8 @@ from mcp.server.fastmcp import FastMCP
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = os.environ.get("AGENT_MODEL", "sonnet")
+JEV_URL = os.environ.get("JEV_BASE_URL", "https://api.typesafe.ai").rstrip("/") + "/v1/systemone"
+JEV_MODEL = os.environ.get("JEV_MODEL", "jev-1.14.0")
 TIMEOUT = 600
 ENV = {
     k: os.environ[k]
@@ -106,6 +113,37 @@ async def ask(prompt: str, system: str = "", schema: dict | None = None, model: 
     Returns { result }. For long runs use `start` and poll `get`.
     """
     return {"result": await claude(prompt, system, schema, model)}
+
+
+def post_jev(body):
+    key = os.environ.get("TYPESAFE_API_KEY", "")
+    if not key:
+        raise RuntimeError("TYPESAFE_API_KEY is not set for the agent server")
+    request = urllib.request.Request(
+        JEV_URL,
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Jev API returned {e.code}: {e.read().decode(errors='replace')[:500]}") from e
+
+
+@mcp.tool()
+async def jev(state: str, questions: dict) -> dict:
+    """Ask the Jev decision model many questions about one state in a single cheap call (well under a second).
+
+    Jev only judges; it cannot write or summarize text.
+    state: the context every question is about, for example a JSON list of items to triage.
+    questions: name -> question, any number of them, each one of
+      {"type": "choice", "instructions": "...", "criteria": {"option_id": "what this option means", ...}}  (picks one option, at most 255)
+      {"type": "noul", "instructions": "a statement that is true or false"}  (probability it is true)
+    Returns { answers: {name: {"choice", "probabilities"} or {"noul"}}, model, usage } as Jev sends them.
+    """
+    body = {"model": JEV_MODEL, "state": state, "questions": questions}
+    return await asyncio.to_thread(post_jev, body)
 
 
 @mcp.tool()

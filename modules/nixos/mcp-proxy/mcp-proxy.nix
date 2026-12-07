@@ -60,6 +60,11 @@
             default = [ ];
             description = "Host volume mounts for this server (e.g. '/host/path:/container/path')";
           };
+          lazy = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Stop the server after 10 idle minutes and start it again on the next request (mcp-resilient --lazy). Turn off for servers that keep work running between requests.";
+          };
         };
       };
 
@@ -87,7 +92,7 @@
               # server degrades to empty instead of taking the whole proxy down.
               _: s: {
                 command = "${mcp-resilient}/bin/mcp-resilient";
-                args = [ s.command ] ++ s.args;
+                args = lib.optional s.lazy "--lazy" ++ [ s.command ] ++ s.args;
               }
             );
         }
