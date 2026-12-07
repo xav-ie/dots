@@ -1,8 +1,8 @@
 {
   flake.modules.nixos.linux = {
-    # This host runs an mmap'd embedding model alongside two full Postiz stacks
-    # and the observability pod, so committed memory sits above the 32GB of RAM
-    # and the kernel leans on the disk swapfile. The stock swappiness of 60
+    # This host runs an mmap'd embedding model alongside the observability pod,
+    # so committed memory sits above the 32GB of RAM and the kernel leans on the
+    # disk swapfile. The stock swappiness of 60
     # makes it evict
     # *active* anonymous pages (bar, browser, editor) under load, and faulting
     # those back from the slow swapfile is what stalls the UI. Drop it so the
@@ -29,8 +29,8 @@
     #
     # The cap alone is not enough, and both extra settings here are load-bearing:
     #
-    # MemoryMax has to leave room for everything else. llama-server, two Postiz
-    # stacks, the grafana/loki/prometheus trio, home-assistant and the desktop
+    # MemoryMax has to leave room for everything else. llama-server, the
+    # grafana/loki/prometheus trio, home-assistant and the desktop
     # together want well over half of this host's 32GB, so a build tree allowed
     # to grow into the high teens drains the *global* pool while still sitting
     # inside its own cgroup — the kernel then declares a CONSTRAINT_NONE OOM
