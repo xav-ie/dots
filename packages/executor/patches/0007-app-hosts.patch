@@ -1,0 +1,52 @@
+From b3db83624808f762458dd48490eda2c331816bb0 Mon Sep 17 00:00:00 2001
+From: Xavier Ruiz <github@xav.ie>
+Date: Mon, 7 Dec 2026 15:53:51 -0500
+Subject: [PATCH] Serve configured app hosts from EXECUTOR_APP_HOSTS
+
+The local server only recognised generated app-<uuid>.localhost:<port>
+hosts, so an app page could not be reached through a reverse proxy under a
+real domain. EXECUTOR_APP_HOSTS maps host=app_<uuid> pairs; a mapped host
+resolves to its app and that app's origin becomes https://<host>, which the
+origin checks and the sign-in redirect then use. Generated localhost hosts
+keep working; without the variable nothing changes.
+---
+ apps/local/server/src/contracts/app-ui.ts | 21 ++++++++++++++++++---
+ 1 file changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/apps/local/server/src/contracts/app-ui.ts b/apps/local/server/src/contracts/app-ui.ts
+index 8f1ba75..ab98834 100644
+--- a/apps/local/server/src/contracts/app-ui.ts
++++ b/apps/local/server/src/contracts/app-ui.ts
+@@ -1,11 +1,26 @@
+ /** Private local app origins and the sign-in identifiers they share with the dashboard. */
+ import { AppId } from "@executor-js/sdk";
+ export { AppSignInFailure, AppSignInId } from "apps/ui/auth/contracts";
++/** EXECUTOR_APP_HOSTS: comma-separated `host=app_<uuid>` pairs served over https, e.g. behind a reverse proxy. */
++const appHosts = new Map(
++  (process.env.EXECUTOR_APP_HOSTS ?? "")
++    .split(",")
++    .map((pair) => pair.trim().split("="))
++    .filter((pair): pair is [string, string] => pair.length === 2 && pair[0] !== "" && /^app_[a-f0-9-]{36}$/.test(pair[1]))
++    .map(([host, app]) => [host.toLowerCase(), AppId.make(app)] as const),
++);
++const hostOfApp = new Map([...appHosts].map(([host, app]) => [app, host] as const));
+ /** DNS labels use the stable UUID, while SDK IDs retain their app_ prefix. */
+-export const appOrigin = (app: AppId, port: number) =>
+-  `http://${app.replace(/^app_/, "app-")}.localhost:${port}`;
+-/** Accept only generated local app hostnames, never arbitrary Host or forwarding headers. */
++export const appOrigin = (app: AppId, port: number) => {
++  const host = hostOfApp.get(app);
++  return host === undefined
++    ? `http://${app.replace(/^app_/, "app-")}.localhost:${port}`
++    : `https://${host}`;
++};
++/** Accept only generated local app hostnames and configured app hosts, never forwarding headers. */
+ export const appFromHost = (host: string | undefined, port: number) => {
++  const mapped = appHosts.get((host ?? "").toLowerCase());
++  if (mapped !== undefined) return mapped;
+   const match = new RegExp(
+     `^app-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\\.localhost:${port}$`,
+   ).exec(host ?? "");
+-- 
+2.55.0
+
