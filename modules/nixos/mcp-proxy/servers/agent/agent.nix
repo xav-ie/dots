@@ -20,10 +20,14 @@
 
       services.mcp-proxy.servers.agent = {
         command = "${launcher}/bin/agent-mcp";
+        # Background jobs live in the server's memory after their call returns.
+        lazy = false;
         packages = [ launcher ];
         # Long-lived subscription token from `claude setup-token`.
         secretEnvVars = {
           CLAUDE_CODE_OAUTH_TOKEN = "claude/oauth_token";
+          # Same key as browser-session's `jev:` selectors.
+          TYPESAFE_API_KEY = "browser-session/typesafe_api_key";
         };
       };
     };
