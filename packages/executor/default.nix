@@ -150,6 +150,8 @@ stdenv.mkDerivation {
     ./patches/0005-trim-successful-results.patch
     # EXECUTOR_DISABLE_MOTEL=1 skips the bundled Motel trace collector.
     ./patches/0006-disable-motel.patch
+    # EXECUTOR_APP_HOSTS serves app pages at configured https hosts, not only app-<uuid>.localhost.
+    ./patches/0007-app-hosts.patch
   ];
 
   nativeBuildInputs = [

@@ -435,11 +435,28 @@
           default = 38972;
           description = "Port for the Executor web server (opencode port + 1)";
         };
+        appHosts = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+          example = {
+            "home.executor" = "app_16df041d-8a91-4f80-bf4a-8810468ce3f8";
+          };
+          description = "App pages served at <subdomain>.<baseDomain> (EXECUTOR_APP_HOSTS, packages/executor patch 0007), keyed by subdomain.";
+        };
       };
 
       config = lib.mkIf cfg.enable {
         # Register subdomain
-        services.local-networking.proxies.executor = { inherit (cfg) subdomain port; };
+        services.local-networking.proxies = {
+          executor = { inherit (cfg) subdomain port; };
+        }
+        // lib.mapAttrs' (
+          subdomain: _: lib.nameValuePair "executor-app-${lib.replaceStrings [ "." ] [ "-" ] subdomain}" {
+            inherit subdomain;
+            inherit (cfg) port;
+          }
+        ) cfg.appHosts;
+        services.executor.appHosts."home.${cfg.subdomain}" = "app_16df041d-8a91-4f80-bf4a-8810468ce3f8";
 
         environment.systemPackages = [
           restoreState
@@ -512,7 +529,13 @@
             EXECUTOR_EMBED_URL = "http://127.0.0.1:38978/v1/embeddings";
             # Dashboards re-mount other apps' tools, and the built-in executor app is
             # management only; both stay reachable with an explicit namespace.
-            EXECUTOR_SEARCH_EXCLUDE_APPS = "executor,tickets,delivery,agenda,inbox,slack-triage,scribe-meetings";
+            EXECUTOR_SEARCH_EXCLUDE_APPS = "executor,home";
+            EXECUTOR_APP_HOSTS =
+              cfg.appHosts
+              |> lib.mapAttrsToList (
+                subdomain: app: "${subdomain}.${config.services.local-networking.baseDomain}=${app}"
+              )
+              |> lib.concatStringsSep ",";
           };
 
           serviceConfig = {
