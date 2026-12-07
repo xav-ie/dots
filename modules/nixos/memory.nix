@@ -17,6 +17,9 @@
       freeMemThreshold = 10;
       freeSwapThreshold = 40;
       extraArgs = [
+        # Largest resident process, not oom_score: systemd's +200 score adjust on
+        # user units otherwise makes earlyoom kill small helpers that free nothing.
+        "--sort-by-rss"
         "--avoid"
         "^(\\.Hyprland-wrapp|start-hyprland|Xwayland|ghostty|herdr|gjs|pipewire|pipewire-pulse|wireplumber|dbus-broker|sshd|systemd)$"
         "--prefer"
