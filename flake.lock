@@ -2223,11 +2223,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793132195,
-        "narHash": "sha256-x2HVtICL7QXU9B1+Jc0m/6ytc6/RaCyyg2jVkGrXbvw=",
+        "lastModified": 1796670424,
+        "narHash": "sha256-CHyiYBCkMSa2frDUmwrMoQaYY6qM0MGHcO9Syt83Bc0=",
         "owner": "xav-ie",
         "repo": "scribe",
-        "rev": "7e7944fb2b3694bab98a16482b32698b538ba0b4",
+        "rev": "1c9e737d3bb427402e2ec6a0a62a6dd20dd70274",
         "type": "github"
       },
       "original": {

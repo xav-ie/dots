@@ -379,6 +379,7 @@ in
         enable = true;
         package = pkgs.llama-cpp.override { cudaSupport = true; };
         gpuLayers = 99;
+        idleStop = "15min";
       };
     };
 
