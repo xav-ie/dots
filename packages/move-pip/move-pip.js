@@ -2,8 +2,9 @@
 // @ts-check
 /// <reference path="./jxa.d.ts" />
 
-// Move a Chromium/Chrome Picture-in-Picture window (or the iPhone Mirroring
-// window) around the current display via the macOS Accessibility API.
+// Move a Chromium/Chrome or Search (searchbrowser.app) Picture-in-Picture
+// window (or the iPhone Mirroring window) around the current display via the
+// macOS Accessibility API.
 //
 // Firefox is intentionally NOT handled here. Firefox 152's PiP window corrupts
 // that process's ENTIRE accessibility tree (every window's AX attributes throw),
@@ -41,6 +42,7 @@ function run(argv) {
   let win = null;
   /** @type {any} */
   let proc = null;
+  let isSearch = false;
 
   for (let b = 0; b < BROWSERS.length && !win; b++) {
     const procs = se.processes.whose({ name: BROWSERS[b] })();
@@ -56,6 +58,28 @@ function run(argv) {
         if (PIP_RE.test(nm)) {
           win = ws[j];
           proc = procs[i];
+          break;
+        }
+      }
+    }
+  }
+  // Search's WebKit PiP is untitled; its only distinguishing AX trait is the
+  // AXSystemDialog subrole (browser windows are AXStandardWindow).
+  if (!win) {
+    const search = se.processes.byName("Search");
+    if (search.exists()) {
+      const ws = search.windows();
+      for (let j = 0; j < ws.length; j++) {
+        let sr;
+        try {
+          sr = ws[j].subrole();
+        } catch (e) {
+          continue;
+        }
+        if (sr === "AXSystemDialog") {
+          win = ws[j];
+          proc = search;
+          isSearch = true;
           break;
         }
       }
@@ -94,24 +118,35 @@ function run(argv) {
     const f = screens.objectAtIndex(i).frame;
     if (f.origin.x === 0 && f.origin.y === 0) primaryH = f.size.height;
   }
-  /** @type {Rect | null} */
-  let chosen = null;
-  /** @type {Rect | null} */
-  let first = null;
-  for (let i = 0; i < n; i++) {
-    const f = screens.objectAtIndex(i).frame;
-    const fr = /** @type {Rect} */ ({
-      x: f.origin.x,
-      y: primaryH - (f.origin.y + f.size.height),
-      w: f.size.width,
-      h: f.size.height,
-    });
-    if (i === 0) first = fr;
+  /** @param {any} f @returns {Rect} */
+  const flip = (f) => ({
+    x: f.origin.x,
+    y: primaryH - (f.origin.y + f.size.height),
+    w: f.size.width,
+    h: f.size.height,
+  });
+  let idx = -1;
+  for (let i = 0; i < n && idx < 0; i++) {
+    const fr = flip(screens.objectAtIndex(i).frame);
     if (cx >= fr.x && cx < fr.x + fr.w && cy >= fr.y && cy < fr.y + fr.h)
-      chosen = fr;
+      idx = i;
   }
-  if (!chosen) chosen = first;
-  if (!chosen) throw new Error("No displays found.");
+  if (n === 0) throw new Error("No displays found.");
+  const screen = screens.objectAtIndex(idx < 0 ? 0 : idx);
+  // Search's PiP is snapped by macOS's own flick gesture to the visible frame
+  // inset by SEARCH_GUTTER; anchor to the same spots so both agree.
+  const SEARCH_GUTTER = 12;
+  const chosen = isSearch
+    ? (() => {
+        const v = flip(screen.visibleFrame);
+        return {
+          x: v.x + SEARCH_GUTTER,
+          y: v.y + SEARCH_GUTTER,
+          w: v.w - 2 * SEARCH_GUTTER,
+          h: v.h - 2 * SEARCH_GUTTER,
+        };
+      })()
+    : flip(screen.frame);
   const sx = chosen.x,
     sy = chosen.y,
     sw = chosen.w,
