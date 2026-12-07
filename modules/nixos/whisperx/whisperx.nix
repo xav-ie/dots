@@ -92,7 +92,7 @@
         ];
 
         # Build the image once per activation (no-op after the first build unless
-        # the Dockerfile/requirements/service change). Mirrors build-postiz-image.
+        # the Dockerfile/requirements/service change).
         systemd.services."build-whisperx-image" = {
           description = "Build WhisperX service container image";
           wantedBy = [ "multi-user.target" ];
@@ -133,8 +133,7 @@
           # check exits non-zero, the transient healthcheck unit is recorded as
           # failed, and switch-to-configuration aborts activation. Restart=always
           # recovers from real crashes and Traefik returns 502 until the service
-          # is listening — that's the loud signal. (Same reasoning as the Postiz
-          # app container.)
+          # is listening — that's the loud signal.
           labels = {
             "traefik.enable" = "true";
             "traefik.http.routers.${subdomain}-secure.entrypoints" = "websecure";

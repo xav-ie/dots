@@ -161,7 +161,7 @@
             # runs each check as a transient systemd unit whose non-zero exit
             # during the first-boot AutoMigrate would abort activation. Traefik
             # includes containers without a healthcheck, and a 502 is a loud
-            # enough signal, so drop it (matches the postiz containers).
+            # enough signal, so drop it.
             "--no-healthcheck"
           ];
           labels = {

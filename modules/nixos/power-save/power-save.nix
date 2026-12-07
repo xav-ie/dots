@@ -85,14 +85,12 @@
           # self-refreshing dashboards (hass, portainer, traefik) — a left-open
           # tab there polls on a timer and would pin the box awake 24/7.
           default = [
-            "postiz.lalala.casa"
-            "social.aztecahome.com"
             "executor.lalala.casa"
             "fusion.lalala.casa"
             "chrome.lalala.casa"
             "mcp.lalala.casa"
           ];
-          example = [ "postiz.lalala.casa" ];
+          example = [ "executor.lalala.casa" ];
           description = "Public Host() names whose inbound traefik requests count as demand and wake the machine to full speed. Exact match; pollers like hass/portainer/traefik are intentionally omitted.";
         };
 

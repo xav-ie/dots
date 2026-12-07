@@ -1861,23 +1861,6 @@
         "type": "github"
       }
     },
-    "postiz-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1793297363,
-        "narHash": "sha256-KFZSNV2pJh21imN0BFVuOSp4d3eFcRBH8220RXMhcGE=",
-        "owner": "xav-ie",
-        "repo": "postiz-app",
-        "rev": "ff01c50480f65379d25f0c626a41a3406f35886e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "xav-ie",
-        "ref": "fix/mastra-schema-v2.25.3",
-        "repo": "postiz-app",
-        "type": "github"
-      }
-    },
     "pre-commit-hooks": {
       "inputs": {
         "flake-compat": [
@@ -2132,7 +2115,6 @@
         "nufmt": "nufmt",
         "obs-backgroundremoval": "obs-backgroundremoval",
         "openspec": "openspec",
-        "postiz-src": "postiz-src",
         "protonmail-mcp-src": "protonmail-mcp-src",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix_2",
