@@ -242,18 +242,27 @@
                 before_sleep_cmd = "loginctl lock-session";
                 # prevent having to press key twice
                 after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-                # pidof guard: never stack a second hyprlock on the first.
+                # Replace a running hyprlock (it can outlive a dropped lock);
+                # allow_session_lock_restore holds a live lock meanwhile, so no grace.
                 # hyprlock never sets logind's LockedHint, which dayflow-linux
                 # reads to stop capturing, so it is set around hyprlock here.
                 lock_cmd = "${pkgs.writeShellScript "lock" ''
-                  ${pkgs.procps}/bin/pidof hyprlock && exit 0
                   hint() {
                     ${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto \
                       org.freedesktop.login1.Session SetLockedHint b "$1" || true
                   }
+                  grace=10
+                  if ${pkgs.procps}/bin/pkill -x hyprlock; then
+                    grace=0
+                    for _ in $(seq 20); do
+                      ${pkgs.procps}/bin/pgrep -x hyprlock >/dev/null || break
+                      sleep 0.1
+                    done
+                    ${pkgs.procps}/bin/pkill -9 -x hyprlock || true
+                  fi
                   hint true
-                  ${config.programs.hyprlock.package}/bin/hyprlock --grace 10 || true
-                  hint false
+                  ${config.programs.hyprlock.package}/bin/hyprlock --grace "$grace" || true
+                  ${pkgs.procps}/bin/pgrep -x hyprlock >/dev/null || hint false
                 ''}";
               };
 
