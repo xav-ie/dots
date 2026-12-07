@@ -1,44 +1,44 @@
 {
   "native": {
-    "version": "2.1.319",
+    "version": "2.1.332",
     "gcs_bucket": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases",
     "sources": {
+      "aarch64-darwin": {
+        "platform": "darwin-arm64",
+        "hash": "sha256-W4IU+PCC8xh0ILJ7QGO5tPTZQSzWbqQ21tGWatWCcA8="
+      },
       "x86_64-linux": {
         "platform": "linux-x64",
-        "hash": "sha256-2rr+yCyhMZ+kPYvjahD8YbHRGCHLmK1d8ErZXhmbju0="
+        "hash": "sha256-ot8fQbsAJQmSkmQg0AY/ibEny4Gr3ShNvvuAxQ/x0CY="
       },
       "x86_64-darwin": {
         "platform": "darwin-x64",
-        "hash": "sha256-r28fVRCumNVqFVv48AeqnVtE78zJwQyOEO81A56VqUA="
-      },
-      "aarch64-darwin": {
-        "platform": "darwin-arm64",
-        "hash": "sha256-H1NYfpLe6OCJ+jSRiKTNpk+jSs5uewyi7ieN2qPMLr0="
+        "hash": "sha256-POsoUZQJHUWxUFYaxdWKtaWM3c3G0Ib4gwOaZSwDfPo="
       },
       "aarch64-linux": {
         "platform": "linux-arm64",
-        "hash": "sha256-p+aH/RywVNZRx1iCI943hsmdTGgjZePDrh5Zzn86WR8="
+        "hash": "sha256-UMMF/LiRKFHOd0QpEx2U7W+E7b49jQ7XpZ2t5diTrMA="
       }
     }
   },
   "npm": {
-    "version": "2.1.322",
+    "version": "2.1.337",
     "sources": {
-      "aarch64-darwin": {
-        "platform": "darwin-arm64",
-        "hash": "sha256-kGvelALf4NKjjpMfWCt8gxrd7zGwK036W/BQRwdfR2g="
-      },
       "x86_64-linux": {
         "platform": "linux-x64",
-        "hash": "sha256-PMF12CmAwgq2YFfTRb0tkTJE+M8XkdEHIqEiUhS1chk="
-      },
-      "x86_64-darwin": {
-        "platform": "darwin-x64",
-        "hash": "sha256-rFw5COC5EEiRExD+gtQRN4m0SRney9hIR/1zD8Qma3o="
+        "hash": "sha256-cHrX4GGocdBruLxu8tC46pt1QCsQa/wx+uCz4IBnQOk="
       },
       "aarch64-linux": {
         "platform": "linux-arm64",
-        "hash": "sha256-dNoqwfMYczqXY5CkhIZ1btj9mdzEvbC0hOPP1j9hrlw="
+        "hash": "sha256-GRE4fNzV+n7kDKqXcFiE0X6C6fT53X18lNrqg+r80gw="
+      },
+      "aarch64-darwin": {
+        "platform": "darwin-arm64",
+        "hash": "sha256-1bi9Mfds1Wkbb0T6MTttzdcgMamGOL5c99j+DLbBc4g="
+      },
+      "x86_64-darwin": {
+        "platform": "darwin-x64",
+        "hash": "sha256-nfJeR1JcFST94M9xyDJdYabbcSH6GwSsEhGV7RlQTVY="
       }
     }
   }

@@ -82,17 +82,17 @@ let
   # Add `{ name = "…"; args = sed ''s|…|…|g''; }` entries to modify the CLI. Empty
   # means the tarball binary is installed as-is, skipping extract + splice.
   patches = [
-    # Markdown text runs through a no-op hook right before the `owner/repo#123`
-    # issue linker:
-    #   function Yt(e,t,n=uw(),r){return e}function Jt(e,t,n=uw()){…c+dw(`https://…
-    # Fill it in to link scheme-less `host.tld/path` text as https. Unlinked,
+    # Markdown text runs through the `owner/repo#123` issue linker:
+    #   …promptMode:o,windowed:l}){if(o)return e;let a=Ft(e,n,s);…
+    #   function Ft(e,t,n=NR()){…f+OE(`https://…
+    # Wrap its result to link scheme-less `host.tld/path` text as https. Unlinked,
     # the terminal sees a relative file path, and Ghostty refuses to `open` it.
     # A path segment is required so filenames like `npm.nix` stay plain, and
     # text naming an existing path under the cwd is left alone. The link helper
-    # (`dw`) is minified, so it is captured from the issue linker.
+    # (`OE`) is minified, so it is captured from the issue linker.
     {
       name = "bare-domain-links";
-      args = sed ''s#function ${capture}(${capture},${capture},${capture}=${capture}(),${ident}){return \2}\(function ${ident}([^{]*{[^`]*+\)${capture}(`https:#function \1(\2,\3,\4=\5()){if(!\4)return \2;return \2.replace(/(^|[\\s(\\[<"\\x27])((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}\\/[^\\s<>"\\x27`)\\]]*[^\\s<>"\\x27`)\\].,;:!?])/g,(m,p,h)=>process.getBuiltinModule("fs").existsSync(h)?m:p+\7("https://"+h,h,{themeName:\3,supportsHyperlinks:\4}))}\6\7(`https:#g'';
+      args = sed ''s#\(promptMode:${ident},windowed:${ident}}){if(${ident})return ${capture};let ${ident}=\)${capture}(\2,${capture},${capture})\([^`]*\)${capture}(`https:#\1((__s,__t,__h)=>__h?__s.replace(/(^|[\\s(\\[<"\\x27])((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}\\/[^\\s<>"\\x27`)\\]]*[^\\s<>"\\x27`)\\].,;:!?])/g,(__m,__p,__d)=>process.getBuiltinModule("fs").existsSync(__d)?__m:__p+\7("https://"+__d,__d,{themeName:__t,supportsHyperlinks:__h})):__s)(\3(\2,\4,\5),\4,\5)\6\7(`https:#g'';
     }
     # A fenced code block holding only a URL renders as plain code, so the
     # terminal gets no OSC 8 target, and Claude's own hard wrap splits a long
@@ -102,7 +102,7 @@ let
     # case that follows.
     {
       name = "code-block-links";
-      args = sed ''s@\(case"code":{let ${ident}=${capture}\.lang??"";\)\(if(!${ident}&&\2\.codeBlockStyle!=="indented")return \2\.text\.replace(/\\S(?:\.\*\\S)?/g,${capture}("permission",${capture}))+${capture}\)\([^@]*case"codespan":[^@]*if(${capture}&&![^@]*URL\.canParse([^)]*))return ${capture}(\)@\1if(\8\&\&/^https?:\\/\\/\\S+$/.test(\2.text.trim())\&\&URL.canParse(\2.text.trim()))return \9(\2.text.trim(),\4("permission",\5)(\2.text.trim()),{themeName:\5,supportsHyperlinks:!0})+\6;\3\7@g'';
+      args = sed ''s@\(case"code":{let ${ident}=${capture}\.lang??"";\)\(if(!${ident}&&\2\.codeBlockStyle!=="indented")return \2\.text\.replace(/\\S(?:\.\*\\S)?/g,${capture}("permission",${capture}))+${capture}\)\([^@]*case"codespan":[^@]*URL\.canParse([^)]*)&&(${capture}||[^)]*)))return ${capture}(\)@\1if(\8\&\&/^https?:\\/\\/\\S+$/.test(\2.text.trim())\&\&URL.canParse(\2.text.trim()))return \9(\2.text.trim(),\4("permission",\5)(\2.text.trim()),{themeName:\5,supportsHyperlinks:!0})+\6;\3\7@g'';
     }
     # A mouse selection starting left of a blockquote copies its `▎ ` gutter.
     # Strip it from each copied line before the rows are joined:
