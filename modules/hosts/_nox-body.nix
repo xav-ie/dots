@@ -511,6 +511,12 @@ in
             yabai -m signal --add event=window_title_changed \
               app="^Firefox$" title="^(Firefox -.*|Extension:.*|.*Bitwarden)$" \
               action='${logWindowPretty}/bin/logWindowPretty'
+            # Firefox sizes the popup to its content after the title settles,
+            # undoing the grid; re-grid on every resize (an unchanged frame
+            # emits no further resize, so this doesn't loop)
+            yabai -m signal --add event=window_resized \
+              app="^Firefox$" title="^(Firefox -.*|Extension:.*|.*Bitwarden)$" \
+              action='${logWindowPretty}/bin/logWindowPretty'
           '';
       };
     };
