@@ -1,0 +1,170 @@
+diff --git a/Sources/Search/ExtensionOffscreen.swift b/Sources/Search/ExtensionOffscreen.swift
+index 0747a395..5dfcc7a6 100644
+--- a/Sources/Search/ExtensionOffscreen.swift
++++ b/Sources/Search/ExtensionOffscreen.swift
+@@ -25,6 +25,15 @@ final class ExtensionOffscreen: NSObject, WKNavigationDelegate, WKUIDelegate, WK
+         // page is on screen, which this one never is. Search still asks first,
+         // and the pill says it is listening.
+         if reasons.contains("USER_MEDIA") { ExtensionCapture.set("_setGetUserMediaRequiresFocus:", false, in: preferences) }
++        // One made to read the clipboard, by an extension whose manifest asks
++        // for clipboardRead, reads it with execCommand("paste"), as Chrome's
++        // offscreen documents may. WebKit refuses that to any page unless
++        // told: Vimium C's p and P found nothing to open ("No text copied!").
++        if reasons.contains("CLIPBOARD"),
++           (context.webExtension.manifest["permissions"] as? [String] ?? []).contains("clipboardRead") {
++            ExtensionCapture.set("_setDOMPasteAllowed:", true, in: preferences)
++            ExtensionCapture.set("_setJavaScriptCanAccessClipboard:", true, in: preferences)
++        }
+         configuration.preferences = preferences
+         ExtensionSandbox.attach(configuration, for: context)
+         let document = ExtensionOffscreen(context: context, url: url, reasons: Set(reasons), configuration: configuration)
+diff --git a/Sources/Search/ExtensionShims.swift b/Sources/Search/ExtensionShims.swift
+index 3f9999ca..1152eaf4 100644
+--- a/Sources/Search/ExtensionShims.swift
++++ b/Sources/Search/ExtensionShims.swift
+@@ -2653,6 +2653,117 @@ enum ExtensionShims {
+         }
+       }
+ 
++      // WebKit's i18n functions answer null (getMessage) when called loose, off
++      // their object: `const t = chrome.i18n.getMessage; t("key")` — how Monarch
++      // Money's bundle reads every string, so its options page had no text.
++      // Chrome's are plain functions. Bound to their object, as Chrome's act.
++      // And getMessage("") is "" in Chrome, where WebKit throws: uBlock
++      // Origin's i18n module asks it for every bare aria-label as it loads,
++      // so the module failed and with it the popup's whole script — its
++      // dashboard button and switches did nothing (idea 975). Content scripts
++      // too: Vimium C's builds its regexes from getMessage called loose, and
++      // `new RegExp(undefined, "g")` matches between every character, so its
++      // link hints, HUD and Vomnibar got a stylesheet cut to pieces.
++      for (const ns of new Set([chrome.i18n, root.browser && root.browser.i18n])) {
++        if (!ns) continue;
++        for (const key of ["getMessage", "getUILanguage", "detectLanguage", "getAcceptLanguages"]) {
++          const fn = ns[key];
++          if (typeof fn === "function" && !fn.__searchBound) {
++            const bound = key === "getMessage"
++              ? function (name) { return name === "" ? "" : fn.apply(ns, arguments); }
++              : function () { return fn.apply(ns, arguments); };
++            try { Object.defineProperty(bound, "__searchBound", { value: true }); } catch (e) {}
++            put(ns, key, bound);
++          }
++        }
++      }
++
++      // Every other API function too: WebKit's do nothing called loose, where
++      // Chrome's are plain functions. Vimium C's worker keeps tabs.goBack and
++      // tabs.goForward and calls them so, and H and L did nothing. Only
++      // WebKit's own, on each namespace and each object under it that isn't
++      // an event (storage.local); what the shim puts later is its own.
++      for (const api of new Set([chrome, root.browser])) {
++        if (!api || typeof api !== "object") continue;
++        let names; try { names = Object.keys(api); } catch (e) { continue; }
++        for (const space of names) {
++          if (space === "i18n" || space === "runtime") continue;
++          let ns; try { ns = api[space]; } catch (e) { continue; }
++          const objects = [ns];
++          if (ns && typeof ns === "object") {
++            for (const key of Object.keys(ns)) {
++              let o; try { o = ns[key]; } catch (e) { continue; }
++              if (o && typeof o === "object" && typeof o.addListener !== "function") objects.push(o);
++            }
++          }
++          for (const o of objects) {
++            if (!o || typeof o !== "object" || typeof o.addListener === "function") continue;
++            const keys = new Set();
++            for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) Object.getOwnPropertyNames(p).forEach((k) => keys.add(k));
++            for (const key of keys) {
++              if (key === "constructor") continue;
++              let fn; try { fn = o[key]; } catch (e) { continue; }
++              if (typeof fn !== "function" || fn.__searchBound || /^bound /.test(fn.name)) continue;
++              let native = false; try { native = /\{\s*\[native code\]\s*\}$/.test(Function.prototype.toString.call(fn)); } catch (e) {}
++              if (!native) continue;
++              const bound = function () { return fn.apply(o, arguments); };
++              try { Object.defineProperty(bound, "__searchBound", { value: true }); } catch (e) {}
++              put(o, key, bound);
++            }
++          }
++        }
++      }
++
++      // Chrome's InputDeviceCapabilities, which WebKit never had. Vimium C's
++      // Chrome build makes one for every mouse event it sends, so following
++      // a link hint and gi (a click on the field) threw a ReferenceError and
++      // did nothing. A content script's world is its own: pages never see it.
++      if (typeof document !== "undefined" && typeof root.InputDeviceCapabilities !== "function") {
++        try {
++          Object.defineProperty(root, "InputDeviceCapabilities", { configurable: true, writable: true, value: class InputDeviceCapabilities {
++            constructor(init) { this.firesTouchEvents = !!(init && init.firesTouchEvents); }
++          } });
++        } catch (e) {}
++      }
++
++      // An extension's page framed in a website is focused from the content
++      // script with frame.contentWindow.focus(), as Vimium C does once its
++      // Vomnibar has drawn. Chrome lets a frame's parent do that whenever;
++      // WebKit only while a key or click is being handled, and the Vomnibar
++      // answers later, so the page kept the keys: what was typed after o ran
++      // as Vimium's own keys on the page (x closed the tab). Focusing the
++      // frame element is always allowed and gives the frame the keys, so
++      // that focus() does that first. Only an extension's own frame (its
++      // address, or WebKit's mask for one); all else is the window's.
++      if (inContent && typeof HTMLIFrameElement === "function") {
++        const frameWindow = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow");
++        const stand = new WeakMap();
++        let ownBase = "";
++        try { ownBase = runtime && typeof runtime.getURL === "function" ? runtime.getURL("") : ""; } catch (e) {}
++        if (frameWindow && frameWindow.get) {
++          Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", { ...frameWindow, get() {
++            const wnd = frameWindow.get.call(this);
++            let src = "";
++            try { src = this.src || ""; } catch (e) {}
++            if (!wnd || !(src.startsWith("webkit-masked-url:") || (ownBase && src.startsWith(ownBase)))) return wnd;
++            const known = stand.get(this);
++            if (known && known.wnd === wnd) return known.proxy;
++            const frame = this;
++            const proxy = new Proxy({}, {
++              get(_, key) {
++                if (key === "focus") return function () { try { frame.focus(); } catch (e) {} return wnd.focus(); };
++                const value = wnd[key];
++                return typeof value === "function" ? value.bind(wnd) : value;
++              },
++              set(_, key, value) { wnd[key] = value; return true; },
++              has(_, key) { return key in wnd; },
++            });
++            stand.set(this, { wnd, proxy });
++            return proxy;
++          } });
++        }
++      }
++
+       if (inContent) {
+         // A content script reads an extension page's frame as
+         // webkit-masked-url://hidden/, src and attribute alike, even a frame
+@@ -5830,27 +5941,6 @@ enum ExtensionShims {
+ 
+       // Members of namespaces WebKit has.
+       if (chrome.i18n && !chrome.i18n.detectLanguage) put(chrome.i18n, "detectLanguage", call("i18n.detectLanguage"));
+-      // WebKit's i18n functions answer null (getMessage) when called loose, off
+-      // their object: `const t = chrome.i18n.getMessage; t("key")` — how Monarch
+-      // Money's bundle reads every string, so its options page had no text.
+-      // Chrome's are plain functions. Bound to their object, as Chrome's act.
+-      // And getMessage("") is "" in Chrome, where WebKit throws: uBlock
+-      // Origin's i18n module asks it for every bare aria-label as it loads,
+-      // so the module failed and with it the popup's whole script — its
+-      // dashboard button and switches did nothing (idea 975).
+-      for (const ns of new Set([chrome.i18n, root.browser && root.browser.i18n])) {
+-        if (!ns) continue;
+-        for (const key of ["getMessage", "getUILanguage", "detectLanguage", "getAcceptLanguages"]) {
+-          const fn = ns[key];
+-          if (typeof fn === "function" && !fn.__searchBound) {
+-            const bound = key === "getMessage"
+-              ? function (name) { return name === "" ? "" : fn.apply(ns, arguments); }
+-              : function () { return fn.apply(ns, arguments); };
+-            try { Object.defineProperty(bound, "__searchBound", { value: true }); } catch (e) {}
+-            put(ns, key, bound);
+-          }
+-        }
+-      }
+       if (runtime && !runtime.getContexts) put(runtime, "getContexts", call("runtime.getContexts"));
+ 
+       // Chrome's old FileSystem API — requestFileSystem, entries, FileWriter and
