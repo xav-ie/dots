@@ -296,11 +296,11 @@ in
             lcmd - 2 : ${focus} Search
             lcmd - 3 : ${focus} Firefox
             lcmd - 4 : ${focus} "Google Chrome"
+            lcmd - 5 : ${focus} Finder
+            lcmd - 6 : ${focus} "System Settings"
             # Zoom is slow to launch and a pain to quit, so confirm first when it
             # isn't already running. Enter = open, Escape = cancel (exit 1).
-            lcmd - 5 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} zoom.us
-            lcmd - 6 : ${focus} Finder
-            lcmd - 7 : ${focus} "System Settings"
+            lcmd - 7 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} zoom.us
 
             ctrl + alt - h : yabai -m space --focus prev
             ctrl + alt - j : yabai -m window --focus stack.next
