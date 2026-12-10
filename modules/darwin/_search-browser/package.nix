@@ -10,6 +10,9 @@ stdenvNoCC.mkDerivation {
   pname = "search-browser";
   version = "${lib.fileContents "${src}/VERSION"}-${builtins.substring 0 7 (src.rev or "dirty")}";
   inherit src;
+  # Vimium C fixes not yet upstream: content-script i18n, InputDeviceCapabilities,
+  # API functions called loose, its Vomnibar frame's focus, and offscreen paste.
+  patches = [ ./vimium-c.patch ];
   # Xcode's Swift and the macOS SDK live outside the store.
   __noChroot = true;
   # SwiftPM's own sandbox can't start inside Nix's.
