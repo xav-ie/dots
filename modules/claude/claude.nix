@@ -371,12 +371,18 @@
           # .claude/settings{,.local}.json and .mcp.json never apply, so it
           # can't set env, apiKeyHelper, hooks or permission rules. That leaves
           # workspace trust guarding nothing but our own status line, so skip it.
-          # Dayflow on nox runs its timeline calls through this wrapper (found
-          # on its login shell's PATH) by name; those go through the proxy that
+          # Dayflow on nox runs its calls through this wrapper (found on its
+          # login shell's PATH) from its chatcli folder. WakaTime gets an empty
+          # home there, so with no API key it sends none of them as coding
+          # time. The timeline calls, picked by name, go through the proxy that
           # stops the model re-typing stored detail lines.
           claude-package = pkgs.writeShellScriptBin "claude" ''
             export CLAUDE_CODE_SANDBOXED=1
             ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+              if [ "$PWD" = "$HOME/Library/Application Support/Dayflow/chatcli" ]; then
+                export WAKATIME_HOME="''${TMPDIR:-/tmp}/dayflow-wakatime"
+                mkdir -p "$WAKATIME_HOME"
+              fi
               case " $* " in
                 *" --name dayflow-timeline "*)
                   exec ${lib.getExe pkgs.pkgs-mine.dayflow-timeline-proxy} \
