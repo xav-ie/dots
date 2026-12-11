@@ -31,6 +31,21 @@ in
       "WakaTime"
     ];
 
+    system.removedApps = [
+      "Chess"
+      "Freeform"
+      "Games"
+      "Image Playground"
+      "Journal"
+      "Maps"
+      "Music"
+      "News"
+      "Podcasts"
+      "Stickies"
+      "Stocks"
+      "TV"
+    ];
+
     # https://github.com/nix-darwin/nix-darwin/issues/1035
     # seems to be waiting on
     # https://github.com/nix-darwin/nix-darwin/pull/1205
