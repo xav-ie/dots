@@ -62,7 +62,15 @@
         programs = {
           hyprlock = {
             enable = true;
-            package = pkgs.hyprlock.overrideAttrs (old: {
+            # v0.9.8 for hyprwm/hyprlock#1105: before it, cmd labels could stay pending for a whole lock
+            package = pkgs.hyprlock.overrideAttrs (old: rec {
+              version = "0.9.8";
+              src = pkgs.fetchFromGitHub {
+                owner = "hyprwm";
+                repo = "hyprlock";
+                tag = "v${version}";
+                hash = "sha256-WThhHVl6eX0SmxjV92xJUT1MiBNipxImnSfWAyiVKy4=";
+              };
               patches = (old.patches or [ ]) ++ [
                 ./hyprlock-background-reload.patch
                 ./hyprlock-signal-safe-update.patch
@@ -242,8 +250,11 @@
                 before_sleep_cmd = "loginctl lock-session";
                 # prevent having to press key twice
                 after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-                # Replace a running hyprlock (it can outlive a dropped lock);
-                # allow_session_lock_restore holds a live lock meanwhile, so no grace.
+                # A hyprlock holding a lock Hyprland still reports is left
+                # alone, so an idle re-lock while locked doesn't restart it.
+                # Any other running hyprlock (it can outlive a dropped lock) is
+                # replaced; allow_session_lock_restore holds a live lock
+                # meanwhile, so no grace.
                 # hyprlock never sets logind's LockedHint, which dayflow-linux
                 # reads to stop capturing, so it is set around hyprlock here.
                 lock_cmd = "${pkgs.writeShellScript "lock" ''
@@ -251,6 +262,9 @@
                     ${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto \
                       org.freedesktop.login1.Session SetLockedHint b "$1" || true
                   }
+                  if ${pkgs.procps}/bin/pgrep -x hyprlock >/dev/null && [ "$(hyprctl locked)" = true ]; then
+                    exit 0
+                  fi
                   grace=10
                   if ${pkgs.procps}/bin/pkill -x hyprlock; then
                     grace=0
