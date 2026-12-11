@@ -7,9 +7,14 @@
   ...
 }:
 let
-  # Hash all user agents at build time to detect changes
-  launchdUserAgentsHash =
-    config.launchd.user.agents |> builtins.toJSON |> builtins.hashString "sha256";
+  # "label hash" per user agent, so activation relaunches only the agents whose
+  # config changed: a relaunch tears down state some agents hold (virtual-headset's
+  # HID device, which a Zoom web call won't reconnect to).
+  launchdUserAgentHashes =
+    config.launchd.user.agents
+    |> builtins.attrValues
+    |> map (a: "${a.serviceConfig.Label} ${builtins.hashString "sha256" (builtins.toJSON a)}")
+    |> lib.concatStringsSep "\n";
 in
 {
   config = {
@@ -581,27 +586,21 @@ in
                 echo "$focusd_pkg" > "$focusd_marker"
               fi
 
-              # Relaunch org.nixos user agents only if config changed
-              hash_file="/var/lib/nix-darwin/launchd-user-agents.hash"
-              current_hash="${launchdUserAgentsHash}"
-              stored_hash=""
-              [ -f "$hash_file" ] && stored_hash=$(cat "$hash_file")
-              if [ "$current_hash" != "$stored_hash" ]; then
-                for label in ${
-                  lib.concatMapStringsSep " " (a: a.serviceConfig.Label) (
-                    builtins.attrValues config.launchd.user.agents
-                  )
-                }; do
-                  echo "🍃 Relaunching $label"
-                  # kickstart waits for the spawn, which never comes for an agent
-                  # launchd is holding back (missing program, crash throttle).
-                  sudo -u ${config.defaultUser} ${pkgs.coreutils}/bin/timeout 15 \
-                    launchctl kickstart -k "gui/$(id -u ${config.defaultUser})/$label" \
-                    || echo "🍃 $label did not start; see launchctl print gui/$(id -u ${config.defaultUser})/$label"
-                done
-                mkdir -p "$(dirname "$hash_file")"
-                echo "$current_hash" > "$hash_file"
-              fi
+              # Relaunch each org.nixos user agent whose own config changed
+              hash_dir="/var/lib/nix-darwin/launchd-user-agents"
+              mkdir -p "$hash_dir"
+              while read -r label current_hash; do
+                [ "$(cat "$hash_dir/$label" 2>/dev/null)" = "$current_hash" ] && continue
+                echo "🍃 Relaunching $label"
+                # kickstart waits for the spawn, which never comes for an agent
+                # launchd is holding back (missing program, crash throttle).
+                sudo -u ${config.defaultUser} ${pkgs.coreutils}/bin/timeout 15 \
+                  launchctl kickstart -k "gui/$(id -u ${config.defaultUser})/$label" \
+                  || echo "🍃 $label did not start; see launchctl print gui/$(id -u ${config.defaultUser})/$label"
+                echo "$current_hash" > "$hash_dir/$label"
+              done <<'EOF'
+              ${launchdUserAgentHashes}
+              EOF
 
               # https://github.com/koekeishiya/yabai/issues/2199#issuecomment-2031852290
               ${pkgs.yabai}/bin/yabai -m rule --apply 2>/dev/null || true
