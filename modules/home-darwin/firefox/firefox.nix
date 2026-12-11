@@ -84,10 +84,12 @@
             if ! /usr/bin/codesign --verify "${ffApp}" >/dev/null 2>&1; then
               identity=$(/usr/bin/security find-identity -v -p codesigning \
                 | grep -F ${lib.escapeShellArg resignIdentity} | head -1 \
-                | sed -E 's/.*"(.*)".*/\1/')
+                | awk '{print $2}' || true)
               if [ -n "$identity" ]; then
                 /usr/bin/codesign --force --sign "$identity" \
                   --preserve-metadata=entitlements "${ffApp}" || true
+                # Gatekeeper rejects a quarantined bundle that isn't notarized.
+                /usr/bin/xattr -d com.apple.quarantine "${ffApp}" 2>/dev/null || true
               else
                 echo "firefox-autoconfig: no codesigning identity matching '${resignIdentity}'; skipping re-sign" >&2
               fi
