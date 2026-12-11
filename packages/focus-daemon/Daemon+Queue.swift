@@ -13,7 +13,7 @@ extension Daemon {
   }
 
   func launch(_ name: String) {
-    run(resolve("open"), ["-a", name])
+    DispatchQueue.global(qos: .userInitiated).async { run(resolve("open"), ["-a", name]) }
   }
 
   func executeCommand(_ appNames: [String]) {

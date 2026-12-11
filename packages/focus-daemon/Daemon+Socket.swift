@@ -15,9 +15,61 @@ extension Daemon {
       probe(parts.dropFirst().joined(separator: " "))
       return
     }
-    let appNames = parts
-    dbg("recv \(key)")
+    var appNames = parts
+    var trigger: CGKeyCode? = nil
+    if appNames.first == "--key", appNames.count > 2 {
+      trigger = KEYCODE_FOR_DIGIT[appNames[1]]
+      appNames.removeFirst(2)
+    }
+    if let code = trigger, isKeyRepeat(code) {
+      dbg("drop repeat \(appNames)")
+      return
+    }
+    dbg("recv \(appNames)")
     enqueue(appNames)
+  }
+
+  // One switch per physical press. skhd runs the hotkey command on every OS
+  // key-repeat, and the first repeat (~210ms) is as fast as a deliberate
+  // double-tap, so timing alone can't tell them apart. Each hotkey passes its
+  // digit (--key), and focusd reads that key's physical state (Input
+  // Monitoring): a command whose key is still down since its last accepted
+  // command is a repeat. Per key, so a repeat of a held 1 that lands after 2 is
+  // pressed can't claim 2's press. Repeats still in flight (skhd → sh → client
+  // → socket) when the key comes up arrive with it released, so those are
+  // dropped for REPEAT_GRACE after its release. Commands without --key
+  // (scripts) always pass.
+  func isKeyRepeat(_ code: CGKeyCode) -> Bool {
+    if keyDown(code) {
+      if latchedKeys.contains(code) { return true }
+      latchedKeys.insert(code)
+      pollLatchedKeys()
+      return false
+    }
+    // Still latched: released since the last poll.
+    if latchedKeys.contains(code) { return true }
+    if let t = lastRelease[code], Date().timeIntervalSince(t) < REPEAT_GRACE { return true }
+    // A tap released before its command arrived.
+    return false
+  }
+
+  private func keyDown(_ code: CGKeyCode) -> Bool {
+    CGEventSource.keyState(.hidSystemState, key: code)
+  }
+
+  // Unlatch keys as they are released; polls only while one is held.
+  private func pollLatchedKeys() {
+    if latchPolling { return }
+    latchPolling = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) {
+      self.latchPolling = false
+      let now = Date()
+      for code in self.latchedKeys where !self.keyDown(code) {
+        self.latchedKeys.remove(code)
+        self.lastRelease[code] = now
+      }
+      if !self.latchedKeys.isEmpty { self.pollLatchedKeys() }
+    }
   }
 
   func probe(_ appName: String) {
@@ -85,7 +137,9 @@ extension Daemon {
   }
 
   func start() {
-    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.5)
+    // Every AX read runs on the main queue inside a hotkey switch, so an app
+    // that stops answering (Firefox's AX tree with a PiP open) must fail fast.
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)
     let nc = NSWorkspace.shared.notificationCenter
     nc.addObserver(
       forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
@@ -103,5 +157,6 @@ extension Daemon {
     scheduleRefresh()
     startSocketServer()
     startPinchCapture()
+    startChromeShareBarWatch()
   }
 }

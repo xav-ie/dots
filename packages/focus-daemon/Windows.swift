@@ -67,6 +67,39 @@ func axCGPoint(_ el: AXUIElement, _ attr: String) -> CGPoint? {
   return pt
 }
 
+// Picture-in-Picture windows: Firefox titles them "Picture-in-Picture",
+// Chromium "Picture in Picture"; Search's is untitled and only caught by its
+// window level (see windowLayers).
+func isPipTitle(_ t: String) -> Bool {
+  let l = t.lowercased()
+  return l == "picture-in-picture" || l == "picture in picture"
+}
+
+// CGWindowLayer of each on-screen window on the current Space. App windows sit
+// at 0; PiP players (all browsers), Chrome's screen-share bar and other
+// always-on-top panels sit at NSFloatingWindowLevel (3) or higher, and are never
+// focus targets.
+func onScreenWindowLayers() -> [CGWindowID: Int] {
+  let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+  guard let info = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else {
+    return [:]
+  }
+  var out: [CGWindowID: Int] = [:]
+  for w in info {
+    guard let wid = w[kCGWindowNumber as String] as? CGWindowID else { continue }
+    out[wid] = (w[kCGWindowLayer as String] as? Int) ?? 0
+  }
+  return out
+}
+
+func windowLayer(_ wid: CGWindowID) -> Int? {
+  guard
+    let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, wid) as? [[String: Any]],
+    let w = info.first
+  else { return nil }
+  return w[kCGWindowLayer as String] as? Int
+}
+
 // Yabai window model (cross-Space lookup only)
 //
 // yabai enumerates via SkyLight, so unlike AX it sees windows on every Space —
@@ -78,6 +111,26 @@ struct YWindow: Decodable {
   let pid: Int
   let space: Int
   let title: String
+  // yabai's "layer" mirrors the window's native level: "normal" for app
+  // windows, "above" for floating panels such as PiP.
+  let layer: String?
+  let isMinimized: Bool?
+  let isHidden: Bool?
+  let isVisible: Bool?
+
+  enum CodingKeys: String, CodingKey {
+    case id, pid, space, title, layer
+    case isMinimized = "is-minimized"
+    case isHidden = "is-hidden"
+    case isVisible = "is-visible"
+  }
+
+  // Same exclusions as realWindows: no floating panels, PiP, minimized or
+  // hidden windows, so the cross-Space path never jumps to one.
+  var isCyclable: Bool {
+    (layer ?? "normal") == "normal" && isMinimized != true && isHidden != true
+      && !isPipTitle(title)
+  }
 }
 
 func fetchYabaiWindows() -> [YWindow] {

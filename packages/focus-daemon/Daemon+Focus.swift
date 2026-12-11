@@ -3,34 +3,57 @@ import ApplicationServices
 import Foundation
 
 extension Daemon {
-  // Query AX for the currently focused window of an app. Used by acceptOSFront
-  // to seed logicalWid/lastWid from OS notifications (startup, manual focus, etc).
-  func focusedWindowWid(_ pid: pid_t) -> CGWindowID? {
-    let axApp = AXUIElementCreateApplication(pid)
-    guard let el = axElement(axApp, kAXFocusedWindowAttribute as String) else { return nil }
-    return axWindowID(el)
-  }
-
+  // App-level focus with no specific window chosen. Goes through a real window
+  // whenever the app has one here, because activating the bare app fronts its
+  // own key window, which may be its PiP.
   func activate(_ pid: pid_t) {
+    let wins = realWindows([pid])
+    if let w = wins.first(where: { $0.wid == lastWid[pid] }) ?? wins.first {
+      focus(w)
+      return
+    }
     recordFront(pid)
     setLogical(pid: pid, wid: nil)
-    NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    let app = NSRunningApplication(processIdentifier: pid)
+    app?.unhide()
+    app?.activate(options: [])
     scheduleAssertFront(pid)
   }
 
-  func raiseWindow(_ el: AXUIElement, _ pid: pid_t) {
+  func raiseWindow(_ el: AXUIElement, _ pid: pid_t, _ wid: CGWindowID) {
     AXUIElementSetAttributeValue(el, kAXMainAttribute as CFString, kCFBooleanTrue)
+    if !frontWindow(pid, wid) {
+      NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    }
     AXUIElementPerformAction(el, kAXRaiseAction as CFString)
-    NSRunningApplication(processIdentifier: pid)?.activate(options: [])
   }
 
-  // If an earlier activation from the same burst commits after this one (OS
-  // out-of-order commit), re-assert the correct final target.
+  // A window focusd may land on: not PiP, not a floating panel.
+  func isFocusTarget(_ el: AXUIElement, _ wid: CGWindowID) -> Bool {
+    if isPipTitle(axString(el, kAXTitleAttribute as String) ?? "") { return false }
+    return (windowLayer(wid) ?? 0) == 0
+  }
+
+  // Shortly after a switch, make sure `pid` is front AND its key window is a
+  // real one: an earlier activation from the same burst can commit late (OS
+  // out-of-order commit), and an app activated without a window (hidden, or
+  // windowless here) picks its own key window, possibly a PiP.
   func scheduleAssertFront(_ pid: pid_t) {
     pendingAssert?.cancel()
     let item = DispatchWorkItem { [weak self] in
       guard let self = self else { return }
-      if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+      let isFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+      let axApp = AXUIElementCreateApplication(pid)
+      let keyOk =
+        axElement(axApp, kAXFocusedWindowAttribute as String).map { el in
+          axWindowID(el).map { self.isFocusTarget(el, $0) } ?? true
+        } ?? true
+      if isFront && keyOk { return }
+      let wins = self.realWindows([pid])
+      if let w = wins.first(where: { $0.wid == self.lastWid[pid] }) ?? wins.first {
+        dbg("assertFront re-raise \(pid) wid=\(w.wid) front=\(isFront) keyOk=\(keyOk)")
+        self.raiseWindow(w.el, pid, w.wid)
+      } else if !isFront {
         dbg("assertFront re-activate \(pid)")
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
       }
@@ -43,13 +66,14 @@ extension Daemon {
     lastWid[w.pid] = w.wid
     setLogical(pid: w.pid, wid: w.wid)
     recordFront(w.pid)
-    raiseWindow(w.el, w.pid)
+    raiseWindow(w.el, w.pid, w.wid)
     scheduleAssertFront(w.pid)
   }
 
   // Real, cyclable windows of `pids` on the CURRENT Space, sorted by CGWindowID
   // (ascends with creation — stable cycle order that doesn't shift as z-order churns).
-  // Drops Picture-in-Picture and minimized windows.
+  // Drops minimized windows and anything above the normal window level (PiP
+  // players, Chrome's screen-share bar, other always-on-top panels).
   //
   // kAXWindowsAttribute returns ALL windows for an app regardless of space. For
   // single-pid multi-window apps (Ghostty), that means windows from other spaces
@@ -59,20 +83,14 @@ extension Daemon {
   func realWindows(_ pids: [pid_t]) -> [AXWin] {
     // Fetch the set of window IDs currently on-screen (current space only).
     // kCGWindowListOptionOnScreenOnly excludes off-space and minimized windows.
-    let onScreenWids: Set<CGWindowID>
-    let cgOpts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-    if let info = CGWindowListCopyWindowInfo(cgOpts, kCGNullWindowID) as? [[String: Any]] {
-      onScreenWids = Set(info.compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
-    } else {
-      onScreenWids = []
-    }
+    let layers = onScreenWindowLayers()
 
     var byWid: [CGWindowID: AXWin] = [:]
     func consider(_ el: AXUIElement, _ pid: pid_t) {
       guard let wid = axWindowID(el), byWid[wid] == nil else { return }
-      guard onScreenWids.isEmpty || onScreenWids.contains(wid) else { return }
+      guard layers.isEmpty || layers[wid] == 0 else { return }
       let title = axString(el, kAXTitleAttribute as String) ?? ""
-      if title == "Picture-in-Picture" { return }
+      if isPipTitle(title) { return }
       if axBool(el, kAXMinimizedAttribute as String) { return }
       byWid[wid] = AXWin(el: el, pid: pid, wid: wid, title: title)
     }
@@ -97,7 +115,7 @@ extension Daemon {
     // so a pid-only check would never detect the off-space sibling window.
     let hereWids = Set(here.map { Int($0.wid) })
     let cached = yabaiWindows(for: pids, in: winCache)
-    let hasOffSpace = cached.contains { !hereWids.contains($0.id) }
+    let hasOffSpace = cached.contains { !hereWids.contains($0.id) && $0.isVisible != true }
     // Also use the cross-space path when the cache is cold (empty): there may be
     // off-space windows we don't know about yet. cycleCrossSpace will live-fetch.
     if hasOffSpace || winCache.isEmpty {
@@ -125,7 +143,7 @@ extension Daemon {
     let cached = yabaiWindows(for: pids, in: winCache)
     // Cache is usable if it has at least one window not visible on the current Space.
     let hereWids = Set(here.map { Int($0.wid) })
-    let covered = cached.contains { !hereWids.contains($0.id) }
+    let covered = cached.contains { !hereWids.contains($0.id) && $0.isVisible != true }
     dbg("crossSpace covered=\(covered) cached=\(cached.map { $0.id })")
     if covered {
       performJump(cached, here: here)
@@ -144,7 +162,7 @@ extension Daemon {
 
   func yabaiWindows(for pids: [pid_t], in list: [YWindow]) -> [YWindow] {
     list
-      .filter { pids.contains(pid_t($0.pid)) && $0.title != "Picture-in-Picture" }
+      .filter { pids.contains(pid_t($0.pid)) && $0.isCyclable }
       .sorted { $0.id < $1.id }
   }
 
@@ -204,11 +222,12 @@ extension Daemon {
   // Called by activeSpaceDidChangeNotification (main trigger) and by the 300ms
   // safety net. Raises the pending target window on the now-active space.
   func onSpaceChanged() {
+    scheduleRefresh()
     guard let raise = pendingWindowRaise else { return }
     pendingWindowRaise = nil
     crossSpaceBusy = false
     if let w = realWindows([raise.pid]).first(where: { $0.wid == raise.wid }) {
-      raiseWindow(w.el, raise.pid)
+      raiseWindow(w.el, raise.pid, w.wid)
     } else {
       NSRunningApplication(processIdentifier: raise.pid)?.activate(options: [])
     }
@@ -252,6 +271,13 @@ extension Daemon {
       dbg("focusReal space --focus \(yw.space) (cache) pid=\(pid)")
       jumpToSpace(yw.space, pid: pid, wid: CGWindowID(yw.id))
       scheduleRefresh()
+      return
+    }
+    // The remembered window is gone (closed, or no longer a focus target):
+    // take any window here rather than paying for a live yabai query.
+    if let w = onSpace.first, !winCache.isEmpty {
+      dbg("focusReal AX (stale target) pid=\(pid) wid=\(w.wid)")
+      focus(w)
       return
     }
     DispatchQueue.global(qos: .userInitiated).async {

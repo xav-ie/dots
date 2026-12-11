@@ -225,9 +225,9 @@ in
     };
 
     # Resident daemon behind the lcmd+<n> focus hotkeys. Tracks focus order via
-    # AppKit (NSWorkspace) and activates via NSRunningApplication; per-window
+    # AppKit (NSWorkspace) and activates through SkyLight (like yabai); per-window
     # cycling is done in-process through the Accessibility API, so switches are
-    # ~native-fast and held keys coalesce instead of backlogging. AX is
+    # ~native-fast and a held key switches once (repeats are dropped). AX is
     # Space-scoped, so the rare cross-desktop jump shells out to yabai (FOCUSD_YABAI)
     # for `space --focus` only — never on the hot path.
     #
@@ -292,15 +292,15 @@ in
           # sh
           ''
             # Application-driven window management - static list avoids imap1/concatStringsSep overhead
-            lcmd - 1 : ${focus} Ghostty
-            lcmd - 2 : ${focus} Search
-            lcmd - 3 : ${focus} Firefox
-            lcmd - 4 : ${focus} "Google Chrome"
-            lcmd - 5 : ${focus} Finder
-            lcmd - 6 : ${focus} "System Settings"
+            lcmd - 1 : ${focus} --key 1 Ghostty
+            lcmd - 2 : ${focus} --key 2 Search
+            lcmd - 3 : ${focus} --key 3 Firefox
+            lcmd - 4 : ${focus} --key 4 "Google Chrome"
+            lcmd - 5 : ${focus} --key 5 Finder
+            lcmd - 6 : ${focus} --key 6 "System Settings"
             # Zoom is slow to launch and a pain to quit, so confirm first when it
             # isn't already running. Enter = open, Escape = cancel (exit 1).
-            lcmd - 7 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} zoom.us
+            lcmd - 7 : pgrep -x zoom.us >/dev/null || ${confirm-open} zoom.us && ${focus} --key 7 zoom.us
 
             ctrl + alt - h : yabai -m space --focus prev
             ctrl + alt - j : yabai -m window --focus stack.next
@@ -373,10 +373,12 @@ in
             oneShotName = "window_focused_firefox_oneshot";
             get_window = # nu
               ''
+                # null once the window is gone (signals can fire after destroy)
                 def get_window [] {
-                  (yabai -m query --windows
-                    --window $env.YABAI_WINDOW_ID | complete | get stdout
-                    | from json)
+                  let out = (yabai -m query --windows
+                    --window $env.YABAI_WINDOW_ID | complete)
+                  if $out.exit_code != 0 { return null }
+                  $out.stdout | from json
                 }
               '';
             firefoxWindowFocused = pkgs.writeNuApplication {
@@ -390,6 +392,7 @@ in
                   ${get_window}
                   def main [] {
                     let current_window = (get_window)
+                    if $current_window == null { return }
                     if ($current_window.title | str starts-with "Extension:") {
                       return;
                     }
@@ -425,6 +428,7 @@ in
                   ${get_window}
                   def main [] {
                     let current_window = (get_window)
+                    if $current_window == null { return }
                     if ($current_window.title | str starts-with "Extension:") {
                       print (date now)
                       print $current_window.title

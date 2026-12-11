@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 let SOCK_PATH = "/tmp/focusd.sock"
@@ -13,6 +14,11 @@ let BAR_HEIGHT = Int(ProcessInfo.processInfo.environment["FOCUSD_BAR_HEIGHT"] ??
 // feels sluggish, lower it if it overshoots).
 let PINCH_PORTS = 47100...47103
 let PINCH_GAIN = Double(ProcessInfo.processInfo.environment["FOCUSD_PINCH_GAIN"] ?? "1.0") ?? 1.0
+
+// ANSI keycodes of the number row the lcmd+<n> hotkeys live on (--key <digit>).
+let KEYCODE_FOR_DIGIT: [String: CGKeyCode] = [
+  "0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25,
+]
 
 let DEBUG = ProcessInfo.processInfo.environment["FOCUSD_DEBUG"] != nil
 func dbg(_ s: @autoclosure () -> String) {

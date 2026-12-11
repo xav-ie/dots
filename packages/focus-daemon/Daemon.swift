@@ -36,6 +36,13 @@ final class Daemon {
   var winCache: [YWindow] = []
   var refreshScheduled = false
 
+  // Number keys whose press already produced a switch and are still held;
+  // their key-repeats are dropped (see isKeyRepeat). Main-queue only.
+  var lastRelease: [CGKeyCode: Date] = [:]
+  var latchedKeys: Set<CGKeyCode> = []
+  var latchPolling = false
+  let REPEAT_GRACE: TimeInterval = 0.15
+
   // Cancellable deferred re-assertion — guards against OS out-of-order activation commits.
   var pendingAssert: DispatchWorkItem? = nil
 
@@ -79,11 +86,13 @@ final class Daemon {
     } else {
       logicalPid = pid
       logicalUpdatedAt = Date()
-      if let wid = focusedWindowWid(pid) {
+      let axApp = AXUIElementCreateApplication(pid)
+      if let el = axElement(axApp, kAXFocusedWindowAttribute as String), let wid = axWindowID(el) {
         logicalWid = wid
         // Only persist to lastWid for deliberate user changes (age > 0.1s).
         // Rapid transitions (age ≤ 0.1) can be artifacts of our own commands.
-        if age > 0.1 { lastWid[pid] = wid }
+        // A clicked PiP is never remembered, so the next switch skips it.
+        if age > 0.1 && isFocusTarget(el, wid) { lastWid[pid] = wid }
       } else {
         logicalWid = nil
       }

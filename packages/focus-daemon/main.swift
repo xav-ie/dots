@@ -4,8 +4,9 @@
 // 15ms key-repeat a held key fires dozens of times a second. A one-shot process
 // can't keep up — it takes ~50ms just to start, so repeats pile into a backlog.
 // This daemon stays resident: a tiny client (this same binary, invoked with app
-// names) sends one line over a unix socket and exits in ~1ms, and the daemon
-// coalesces the burst so a held key settles on a switch or two instead of dozens.
+// names) sends one line over a unix socket and exits in ~1ms. The daemon drops
+// key-repeats of a held key (one switch per physical press, see isKeyRepeat)
+// and coalesces rapid separate taps.
 //
 // Focus order ("which app/window is current, and what was recent") comes from
 // a local logical state updated synchronously before every OS call — we never
@@ -20,9 +21,11 @@
 // corrected to the right final state.
 //
 // Files:
+//   Activation.swift     SkyLight window activation (frontWindow)
 //   Helpers.swift        globals, run/resolve/makeSockaddr/dbg
-//   Windows.swift        AX types + helpers, YWindow, fetchYabaiWindows
+//   Windows.swift        AX types + helpers, PiP/layer filters, YWindow, fetchYabaiWindows
 //   Daemon.swift         class definition, state, MRU, logical state
+//   Daemon+ChromeShareBar.swift  moves Chrome's "is sharing your screen" bar off-screen
 //   Daemon+Firefox.swift notch management
 //   Daemon+Focus.swift   focus primitives, window enumeration, cycling
 //   Daemon+Queue.swift   executeCommand, enqueue, drain
@@ -31,6 +34,7 @@
 // Usage:
 //   focusd --daemon         run the resident daemon (launchd)
 //   focusd Firefox          client: ask the daemon to focus/cycle Firefox
+//   focusd --key 3 Firefox  same, from a hotkey on digit 3 (drops its key-repeats)
 //   focusd Messages Signal  client: cycle across several apps
 
 import AppKit
