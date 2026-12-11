@@ -1,7 +1,8 @@
 {
   flake.modules.nixos.praesidium =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     let
+      rg = config.services.refguard-proxy.client;
       dataDir = "/var/lib/slack-mcp";
     in
     {
@@ -24,10 +25,15 @@
           SLACK_MCP_REACTION_TOOL = "true";
           SLACK_MCP_CHANNELS_CACHE = "${dataDir}/channels.cache";
           SLACK_MCP_USERS_CACHE = "${dataDir}/users.cache";
+          # Posts go through the refguard proxy, which checks them first.
+          SLACK_MCP_PROXY = rg.proxyUrl;
+          SLACK_MCP_SERVER_CA = rg.ca;
         };
+        inherit (rg) extraHosts;
         volumes = [
           "${dataDir}:${dataDir}"
-        ];
+        ]
+        ++ rg.volumes;
       };
     };
 }
