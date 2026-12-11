@@ -90,6 +90,7 @@ rec {
     uair-toggle-and-notify
     ;
   default = pkgs.callPackage ./cache-command { };
+  affine-mcp = pkgs.callPackage ./affine-mcp { };
   apple-emoji-linux = pkgs.callPackage ./apple-emoji-linux { };
   base-ref = pkgs.callPackage ./base-ref { inherit writeNuApplication; };
   browse = pkgs.callPackage ./browse { inherit ssh-client-host writeNuApplication; };
