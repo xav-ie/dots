@@ -70,6 +70,16 @@
             "command": "~/.claude/record-pending-tool"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/refguard claude-hook",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -89,6 +99,15 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/context-mode-cache-heal.mjs"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/refguard session-context",
+            "timeout": 5
           }
         ]
       },
