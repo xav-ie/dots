@@ -25,7 +25,7 @@
 //   Helpers.swift        globals, run/resolve/makeSockaddr/dbg
 //   Windows.swift        AX types + helpers, PiP/layer filters, YWindow, fetchYabaiWindows
 //   Daemon.swift         class definition, state, MRU, logical state
-//   Daemon+ChromeShareBar.swift  moves Chrome's "is sharing your screen" bar off-screen
+//   Daemon+ChromeShareBar.swift  minimizes Chrome's "is sharing your screen" bar
 //   Daemon+Firefox.swift notch management
 //   Daemon+Focus.swift   focus primitives, window enumeration, cycling
 //   Daemon+Queue.swift   executeCommand, enqueue, drain
