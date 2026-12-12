@@ -41,6 +41,7 @@
                   fi
                 done
                 if [ "''${#present[@]}" -eq 0 ]; then
+                  echo "    all configured apps already removed"
                   return 0
                 fi
 
