@@ -107,7 +107,6 @@
     wyoming-kitten.inputs.nixpkgs.follows = "nixpkgs";
     nix-vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
     nix-vscode-extensions.inputs.nixpkgs.follows = "nixpkgs";
-    nixpkgs-vscode.url = "github:nixos/nixpkgs/nixos-unstable";
     xdusk.url = "github:xav-ie/xdusk";
     xdusk.inputs.nixpkgs.follows = "nixpkgs";
     xdusk.inputs.treefmt-nix.follows = "treefmt-nix";

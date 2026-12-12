@@ -9,12 +9,11 @@
 #
 # Extensions are managed via nix-vscode-extensions (no manual versions/shas):
 # add a `publisher.name` to the list below and rebuild; bump the whole set with
-# `nix flake update nix-vscode-extensions`. VS Code itself comes from the
-# `nixpkgs-vscode` input (`nix flake update nixpkgs-vscode` to bump).
+# `nix flake update nix-vscode-extensions`.
 {
-  # VS Code is unfree and darwin leaves `allowUnfree` off (see modules/common.nix).
-  # home-manager runs with useGlobalPkgs, so this system-level predicate is what
-  # lets the extensions/package below evaluate. Kept narrow to just vscode.
+  # VS Code and claude-code (pkgs-mine) are unfree and darwin leaves `allowUnfree`
+  # off (see modules/common.nix). home-manager runs with useGlobalPkgs, so this
+  # system-level predicate is what lets them evaluate. Kept narrow.
   flake.modules.darwin.macos =
     { lib, ... }:
     {
@@ -23,7 +22,7 @@
         let
           n = lib.getName pkg;
         in
-        n == "vscode" || lib.hasPrefix "vscode-extension-" n;
+        n == "vscode" || lib.hasPrefix "claude-code" n || lib.hasPrefix "vscode-extension-" n;
     };
 
   flake.modules.homeManager.darwin =
@@ -52,24 +51,9 @@
         ]
       );
 
-      # VS Code from a newer nixpkgs (the main lock is older) so it tracks
-      # current 1.127+; and nix-vscode-extensions for the extension set, so no
-      # extension needs a hand-pinned version/sha256 (auto-updated via
-      # `nix flake update nix-vscode-extensions`).
-      vscodePkgs = import inputs.nixpkgs-vscode {
-        inherit system;
-        # vscode + the unfree Copilot extensions (nix-vscode-extensions sources
-        # those from nixpkgs, and their unfree check runs against the pkgs that
-        # built them — so they must be allowed here, not just in the darwin
-        # module's predicate).
-        config.allowUnfreePredicate =
-          pkg:
-          let
-            n = lib.getName pkg;
-          in
-          n == "vscode" || lib.hasPrefix "vscode-extension-" n;
-      };
-      ext = inputs.nix-vscode-extensions.extensions.${system}.vscode-marketplace;
+      # nix-vscode-extensions (via overlay) for the extension set, so no
+      # extension needs a hand-pinned version/sha256.
+      ext = pkgs.vscode-marketplace;
 
       # VS Code patched to hide ONLY the macOS traffic lights (native NSWindow
       # buttons — no setting/theme for them). A main-process hook prepended to
@@ -78,7 +62,7 @@
       # (Mach-O signatures intact); nox boots amfi_get_out_of_my_way=1 so the
       # broken bundle seal isn't enforced. Drop the `package` line below to
       # revert to the stock build.
-      vscodeNoTrafficLights = vscodePkgs.vscode.overrideAttrs (old: {
+      vscodeNoTrafficLights = pkgs.vscode.overrideAttrs (old: {
         # nixpkgs sets dontFixup for the prebuilt app, so hook postInstall.
         postInstall = (old.postInstall or "") + ''
           app="$out/Applications/Visual Studio Code.app"
@@ -537,12 +521,12 @@
               # Locally-built xdusk color theme (not a marketplace extension).
               inputs.xdusk.packages.${system}.vscode
               # Unfree extensions (Copilot Chat, Remote-SSH, Claude Code) — sourced
-              # from nixpkgs via vscodePkgs so the unfree allowance applies
+              # from nixpkgs so the unfree predicate above applies
               # (nix-vscode-extensions' own pkgs config would reject them).
-              vscodePkgs.vscode-extensions.github.copilot-chat
-              vscodePkgs.vscode-extensions.ms-vscode-remote.remote-ssh
-              vscodePkgs.vscode-extensions.ms-vscode-remote.remote-ssh-edit
-              vscodePkgs.vscode-extensions.anthropic.claude-code
+              pkgs.vscode-extensions.github.copilot-chat
+              pkgs.vscode-extensions.ms-vscode-remote.remote-ssh
+              pkgs.vscode-extensions.ms-vscode-remote.remote-ssh-edit
+              pkgs.vscode-extensions.anthropic.claude-code
             ]
             # Everything else via nix-vscode-extensions (auto version + sha).
             ++ (with ext; [
@@ -586,7 +570,7 @@
               mk12.better-git-line-blame
               kahole.magit
               hnrk-str.vscode-fugitive
-              # (Remote-SSH is unfree/nixpkgs-sourced → in the vscodePkgs list above)
+              # (Remote-SSH is unfree/nixpkgs-sourced → in the nixpkgs list above)
               # Containers / web debugging + testing
               ms-azuretools.vscode-containers
               ms-edgedevtools.vscode-edge-devtools

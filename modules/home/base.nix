@@ -1,11 +1,7 @@
 # Cross-platform home-manager program toggles and package set.
 {
   flake.modules.homeManager.common =
-    {
-      inputs,
-      pkgs,
-      ...
-    }:
+    { pkgs, ... }:
     {
       config = {
         programs = {
@@ -162,8 +158,8 @@
                 whisper-cpp =
                   if pkgs.stdenv.hostPlatform.isLinux then pkgs.pkgs-bleeding-cuda.whisper-cpp else pkgs.whisper-cpp;
               })
-              inputs.nix-auto-follow.packages.${pkgs.stdenv.hostPlatform.system}.default
-              inputs.openspec.packages.${pkgs.stdenv.hostPlatform.system}.default
+              pkgs.all-follow
+              pkgs.openspec
             ];
 
           # The state version is required and should stay at the version you

@@ -56,6 +56,7 @@
   workspace-mcp-src,
   writeNuApplication,
   zerobrew-src,
+  nix-output-monitor-base ? pkgs.nix-output-monitor,
 }:
 let
   optionalAttrs = bool: attrSet: if bool then attrSet else { };
@@ -135,7 +136,9 @@ rec {
   mcp-sse-client = pkgs.callPackage ./mcp-sse-client { };
   nix-flamegraph = pkgs.callPackage ./nix-flamegraph { inherit writeNuApplication; };
   nodejs_25 = pkgs.callPackage ./nodejs_25 { };
-  nix-output-monitor = pkgs.callPackage ./nix-output-monitor { };
+  nix-output-monitor = pkgs.callPackage ./nix-output-monitor {
+    nix-output-monitor = nix-output-monitor-base;
+  };
   nix-repl = pkgs.callPackage ./nix-repl { inherit writeNuApplication; };
   nom-run = pkgs.callPackage ./nom-run { inherit nix-output-monitor writeNuApplication; };
   nvim = pkgs.callPackage ./nvim { };

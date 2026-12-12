@@ -27,6 +27,7 @@ in
           ];
           # Pin to the home-manager release this host was first set up on.
           home.stateVersion = "23.11";
+          manual.manpages.enable = false;
         };
       };
     };

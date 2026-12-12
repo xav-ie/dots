@@ -67,9 +67,13 @@ let
   bleedingInSync = inputs.nixpkgs-bleeding.rev == inputs.nixpkgs.rev;
 in
 {
+  herdr = inputs.herdr.overlays.default;
   # Adds `herdr-oil`, built with this nixpkgs (the flake has no inputs).
   herdr-oil = inputs.herdr-oil.overlays.default;
   herdr-park = inputs.herdr-park.overlays.default;
+  nix-auto-follow = inputs.nix-auto-follow.overlays.default;
+  nix-vscode-extensions = inputs.nix-vscode-extensions.overlays.default;
+  openspec = inputs.openspec.overlays.default;
 
   nuenv = inputs.nuenv.overlays.default;
 
@@ -125,7 +129,18 @@ in
           inherit (gpu) cudaCapabilities;
         };
       };
-      pkgs-mine = toplevel.self.packages.${final.stdenv.hostPlatform.system};
+      # perSystem packages from modules (ga4, gtm) only exist in self.packages.
+      pkgs-mine =
+        toplevel.self.packages.${final.stdenv.hostPlatform.system}
+        // import ../modules/_lib/packages-for.nix inputs final.stdenv.hostPlatform.system {
+          pkgs = final;
+          pkgs-unfree = final;
+          inherit (final) pkgs-bleeding cloudflared uair;
+          nix-output-monitor-base = prev.nix-output-monitor;
+          writeNuApplication =
+            inputs.nuenv.lib.mkNushellScriptApplication final.nushell final.writeTextFile
+              final.lib;
+        };
       notification-cleaner =
         if final.stdenv.hostPlatform.isDarwin then
           inputs.notification-cleaner.packages.${final.stdenv.hostPlatform.system}.default
@@ -336,7 +351,7 @@ in
       collie = inputs.collie.packages.${final.stdenv.hostPlatform.system}.default.override {
         sources = final.lib.importJSON ./collie-sources.json;
       };
-      herdr = inputs.herdr.packages.${final.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      herdr = prev.herdr.overrideAttrs (old: {
         # Link handling, generated with `git diff <locked rev>` in ~/Projects/herdr:
         # - keep native OSC 8 links on macOS under mouse capture (upstream strips
         #   them to guard Ctrl-click, which macOS terminals don't use for links),

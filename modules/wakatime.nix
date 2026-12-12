@@ -64,10 +64,10 @@ in
   # same nix-vscode-extensions marketplace it uses (free extension, so none of
   # vscode.nix's unfree plumbing is needed).
   flake.modules.homeManager.darwin =
-    { pkgs, inputs, ... }:
+    { pkgs, ... }:
     {
       programs.vscode.profiles.default.extensions = [
-        inputs.nix-vscode-extensions.extensions.${pkgs.stdenv.hostPlatform.system}.vscode-marketplace.wakatime.vscode-wakatime
+        pkgs.vscode-marketplace.wakatime.vscode-wakatime
       ];
     };
 
