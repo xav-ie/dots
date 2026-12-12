@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.darwin =
-    { pkgs, lib, ... }:
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
     let
       name = "firefox-router";
       id = "casa.lalala.${name}";
@@ -23,14 +28,19 @@
       config.home.activation."${name}-app" = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         app="$HOME/Applications/FirefoxRouter.app"
         lsregister="/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister"
+        pkg=${pkgs.pkgs-mine.firefox-router-app}
+        marker="${config.xdg.stateHome}/firefox-router-app"
 
-        mkdir -p "$HOME/Applications"
-        rm -rf "$app"
-        cp -R ${pkgs.pkgs-mine.firefox-router-app}/Applications/FirefoxRouter.app "$app"
-        chmod -R u+w "$app"
-        /usr/bin/codesign --force --sign - "$app"
+        if [ ! -d "$app" ] || [ "$(cat "$marker" 2>/dev/null)" != "$pkg" ]; then
+          mkdir -p "$HOME/Applications" "$(dirname "$marker")"
+          rm -rf "$app"
+          cp -R "$pkg/Applications/FirefoxRouter.app" "$app"
+          chmod -R u+w "$app"
+          /usr/bin/codesign --force --sign - "$app"
 
-        [ -x "$lsregister" ] && "$lsregister" -f "$app" || true
+          [ -x "$lsregister" ] && "$lsregister" -f "$app" || true
+          printf '%s' "$pkg" > "$marker"
+        fi
       '';
 
       # Make FirefoxRouter the default http/https handler. macOS deliberately gates

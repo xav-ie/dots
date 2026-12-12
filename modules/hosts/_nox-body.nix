@@ -635,7 +635,9 @@ in
               ${config.boot-args.checkBootArgs}/bin/checkBootArgs
 
               # Activate user settings, sometimes takes a bit to fully apply
-              sudo -u ${config.defaultUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+              if [[ "''${userDefaultsApplied-1}" == 1 ]]; then
+                sudo -u ${config.defaultUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+              fi
             '';
       };
 

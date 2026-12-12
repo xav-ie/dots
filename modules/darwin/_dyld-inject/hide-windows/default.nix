@@ -78,21 +78,34 @@ in
       lib.mkAfter ''
         echo "Granting Screen Recording to installed apps (hide-windows)..."
         sc_db="/Library/Application Support/com.apple.TCC/TCC.db"
-        sc_have=$(/usr/bin/sqlite3 "$sc_db" \
+        declare -A sc_have=()
+        while IFS= read -r sc_id; do
+          sc_have[$sc_id]=1
+        done < <(/usr/bin/sqlite3 "$sc_db" \
           "SELECT client FROM access WHERE service='kTCCServiceScreenCapture' AND client_type=0 AND auth_value=2;")
         sc_granted=0
+        sc_apps=()
         for sc_app in /Applications/*.app /Applications/*/*.app \
           "/Users/${config.defaultUser}"/Applications/*.app \
           /System/Applications/*.app /System/Applications/Utilities/*.app \
           /System/Library/CoreServices/Finder.app; do
-          [ -f "$sc_app/Contents/Info.plist" ] || continue
-          sc_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$sc_app/Contents/Info.plist" 2>/dev/null) || continue
+          [ -f "$sc_app/Contents/Info.plist" ] && sc_apps+=("$sc_app")
+        done
+        sc_ids=()
+        mapfile -d "" sc_ids < <(/usr/bin/mdls -raw -name kMDItemCFBundleIdentifier "''${sc_apps[@]}" 2>/dev/null || true)
+        [ "''${#sc_ids[@]}" -eq "''${#sc_apps[@]}" ] || sc_ids=()
+        for sc_i in "''${!sc_apps[@]}"; do
+          sc_id=''${sc_ids[$sc_i]-}
+          if [ -z "$sc_id" ] || [ "$sc_id" = "(null)" ]; then
+            sc_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "''${sc_apps[$sc_i]}/Contents/Info.plist" 2>/dev/null) || continue
+          fi
           [ -n "$sc_id" ] || continue
-          printf '%s\n' "$sc_have" | /usr/bin/grep -qxF "$sc_id" && continue
+          [[ -v sc_have[$sc_id] ]] && continue
           ${lib.getExe config.security.tcc.package} --service ScreenCapture \
             --bundle-id "$sc_id" --db "$sc_db" >/dev/null && sc_granted=$((sc_granted + 1))
-          sc_have=$(printf '%s\n%s' "$sc_have" "$sc_id")
+          sc_have[$sc_id]=1
         done
+        unset sc_have sc_apps sc_ids
         if [ "$sc_granted" -gt 0 ]; then
           echo "  granted $sc_granted app(s); relaunch apps that were already running"
           sudo -u ${config.defaultUser} launchctl kickstart -k \

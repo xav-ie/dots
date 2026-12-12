@@ -151,10 +151,12 @@
               wait
               if [[ "$(cat "$mismatch_file")" == "0" ]]; then
                 echo "user defaults unchanged, skipping..." >&2
+                userDefaultsApplied=0
               else
                 echo "user defaults drifted — re-applying. Drifted keys:" >&2
                 cat "$drift_log" >&2
                 _nix_darwin_user_defaults
+                userDefaultsApplied=1
               fi
               rm -f "$mismatch_file" "$drift_log"
             ''

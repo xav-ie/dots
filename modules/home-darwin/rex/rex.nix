@@ -130,13 +130,36 @@
               "-int ${toString v}"
             else
               "-string ${lib.escapeShellArg v}";
+          xmlEscape = lib.replaceStrings [ "&" "<" ">" ] [ "&amp;" "&lt;" "&gt;" ];
+          plistValue =
+            v:
+            if builtins.isBool v then
+              (if v then "<true/>" else "<false/>")
+            else if builtins.isFloat v then
+              "<real>${toString (if v == builtins.floor v then builtins.floor v else v)}</real>"
+            else if builtins.isInt v then
+              "<integer>${toString v}</integer>"
+            else
+              "<string>${xmlEscape v}</string>";
+          expected = pkgs.writeText "rex-defaults-expected" (
+            lib.concatStrings (
+              lib.mapAttrsToList (k: v: "\t<key>${xmlEscape k}</key>\n\t${plistValue v}\n") settings
+            )
+          );
         in
-        lib.hm.dag.entryAfter [ "writeBoundary" ] (
-          lib.concatStringsSep "\n" (
-            lib.mapAttrsToList (
-              k: v: "run /usr/bin/defaults write com.superlogical.rex ${lib.escapeShellArg k} ${typeFlag v}"
-            ) settings
-          )
-        );
+        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          if ! /usr/bin/defaults export com.superlogical.rex - 2>/dev/null | /usr/bin/awk '
+            FNR == NR { if (FNR % 2) k = $0; else want[k] = $0; next }
+            (prev in want) && want[prev] == $0 { ok[prev] = 1 }
+            { prev = $0 }
+            END { for (k in want) if (!(k in ok)) exit 1 }
+          ' ${expected} -; then
+            ${lib.concatStringsSep "\n" (
+              lib.mapAttrsToList (
+                k: v: "run /usr/bin/defaults write com.superlogical.rex ${lib.escapeShellArg k} ${typeFlag v}"
+              ) settings
+            )}
+          fi
+        '';
     };
 }

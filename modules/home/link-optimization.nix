@@ -12,6 +12,19 @@
         |> lib.filterAttrs (_name: file: file.force)
         |> lib.mapAttrsToList (_name: file: file.target)
         |> lib.concatStringsSep "\n";
+
+      # One find for every target instead of a subshell + readlink per file.
+      readLinks = ''
+        function hmReadLinks() {
+          local -n _out=$1
+          shift
+          (( $# )) || return 0
+          local p l
+          while IFS= read -r -d "" p && IFS= read -r -d "" l; do
+            _out[$p]=$l
+          done < <(find "$@" -maxdepth 0 -printf '%p\0%l\0' 2>/dev/null)
+        }
+      '';
     in
     {
       options.programs.linkOptimization.enable =
@@ -24,72 +37,54 @@
         home.activation.linkGeneration = lib.mkForce (
           lib.hm.dag.entryAfter [ "writeBoundary" ] # sh
             ''
+              ${readLinks}
               function linkNewGen() {
                 _i "Creating home file links in %s" "$HOME"
-                local newGenFiles
+                local newGenFiles rel src tgt
                 newGenFiles="$(readlink -e "$newGenPath/home-files")"
 
-                # Temp file to collect files needing linking
-                local needs_linking=$(mktemp)
+                local -a rels=() targets=()
+                while IFS= read -r -d "" rel; do
+                  rels+=("$rel")
+                  targets+=("$HOME/$rel")
+                done < <(find "$newGenFiles" \( -type f -or -type l \) -printf '%P\0')
 
-                # Parallel check phase
-                while IFS= read -r -d "" sourcePath; do
-                  (
-                    relativePath="''${sourcePath#$newGenFiles/}"
-                    targetPath="$HOME/$relativePath"
+                local -A links=()
+                hmReadLinks links "''${targets[@]}"
 
-                    # Check if symlink needs updating
-                    if [[ ! -L "$targetPath" || "$(readlink "$targetPath")" != "$sourcePath" ]]; then
-                      echo "$sourcePath" >> "$needs_linking"
-                    fi
-                  ) &
-                done < <(find "$newGenFiles" \( -type f -or -type l \) -print0)
-                wait
-
-                # Sequential link phase (only for files that need it)
-                if [[ -s "$needs_linking" ]]; then
-                  while IFS= read -r sourcePath; do
-                    relativePath="''${sourcePath#$newGenFiles/}"
-                    targetPath="$HOME/$relativePath"
-                    run mkdir -p "$(dirname "$targetPath")"
-                    run ln -Tsf "$sourcePath" "$targetPath"
-                  done < "$needs_linking"
-                fi
-
-                rm -f "$needs_linking"
+                for rel in "''${rels[@]}"; do
+                  src="$newGenFiles/$rel"
+                  tgt="$HOME/$rel"
+                  if [[ "''${links[$tgt]-}" != "$src" ]]; then
+                    run mkdir -p "$(dirname "$tgt")"
+                    run ln -Tsf "$src" "$tgt"
+                  fi
+                done
               }
 
               function cleanOldGen() {
                 [[ ! -v oldGenPath || ! -e "$oldGenPath/home-files" ]] && return
                 _i "Cleaning up orphan links from %s" "$HOME"
-                local newGenFiles oldGenFiles
+                local newGenFiles oldGenFiles rel tgt
                 newGenFiles="$(readlink -e "$newGenPath/home-files")"
                 oldGenFiles="$(readlink -e "$oldGenPath/home-files")"
+                [[ "$newGenFiles" == "$oldGenFiles" ]] && return
 
-                # Temp file to collect files needing removal
-                local needs_removal=$(mktemp)
+                local -a targets=()
+                while IFS= read -r -d "" rel; do
+                  if [[ ! -e "$newGenFiles/$rel" ]]; then
+                    targets+=("$HOME/$rel")
+                  fi
+                done < <(find "$oldGenFiles" \( -type f -or -type l \) -printf '%P\0')
 
-                # Parallel check phase
-                while IFS= read -r -d "" sourcePath; do
-                  (
-                    relativePath="''${sourcePath#$oldGenFiles/}"
-                    [[ -e "$newGenFiles/$relativePath" ]] && exit 0
-                    targetPath="$HOME/$relativePath"
-                    if [[ "$(readlink "$targetPath")" == /nix/store/* ]]; then
-                      echo "$targetPath" >> "$needs_removal"
-                    fi
-                  ) &
-                done < <(find "$oldGenFiles" \( -type f -or -type l \) -print0)
-                wait
+                local -A links=()
+                hmReadLinks links "''${targets[@]}"
 
-                # Sequential removal phase
-                if [[ -s "$needs_removal" ]]; then
-                  while IFS= read -r targetPath; do
-                    run rm "$targetPath"
-                  done < "$needs_removal"
-                fi
-
-                rm -f "$needs_removal"
+                for tgt in "''${targets[@]}"; do
+                  if [[ "''${links[$tgt]-}" == /nix/store/* ]]; then
+                    run rm "$tgt"
+                  fi
+                done
               }
 
               cleanOldGen
@@ -100,12 +95,12 @@
         home.activation.checkLinkTargets = lib.mkForce (
           lib.hm.dag.entryBefore [ "writeBoundary" ] # sh
             ''
+              ${readLinks}
               function checkNewGenCollision() {
-                local newGenFiles
+                local newGenFiles rel tgt src e
                 newGenFiles="$(readlink -e "$newGenPath/home-files")"
                 local homeFilePattern="/nix/store/*-home-manager-files/*"
 
-                # Build associative array of forced paths for O(1) lookup
                 declare -A forcedPathsMap
                 while IFS= read -r p; do
                   [[ -n "$p" ]] && forcedPathsMap["$p"]=1
@@ -113,53 +108,35 @@
               ${forcedPaths}
               FORCED_PATHS
 
-                # Temp files for parallel results
-                local collision_errors=$(mktemp)
-                local collision_warnings=$(mktemp)
+                local -a targets=()
+                while IFS= read -r -d "" rel; do
+                  if [[ ! -v "forcedPathsMap[$rel]" ]]; then
+                    targets+=("$HOME/$rel")
+                  fi
+                done < <(find "$newGenFiles" \( -type f -or -type l \) -printf '%P\0')
 
-                # Use process substitution to avoid subshell from pipe
-                while IFS= read -r -d "" sourcePath; do
-                  relativePath="''${sourcePath#$newGenFiles/}"
-                  targetPath="$HOME/$relativePath"
+                local -A links=()
+                hmReadLinks links "''${targets[@]}"
 
-                  # Skip if force = true for this path
-                  [[ -v "forcedPathsMap[$relativePath]" ]] && continue
+                local -a errors=()
+                for tgt in "''${targets[@]}"; do
+                  [[ "''${links[$tgt]-}" == $homeFilePattern ]] && continue
+                  [[ -e "$tgt" ]] || continue
+                  src="$newGenFiles/''${tgt#"$HOME"/}"
+                  if cmp -s "$src" "$tgt"; then
+                    warnEcho "Existing file '$tgt' is in the way of '$src', will be skipped since they are the same"
+                  else
+                    errors+=("Existing file '$tgt' would be clobbered by '$src'")
+                  fi
+                done
 
-                  # Check in background
-                  (
-                    if [[ -e "$targetPath" ]]; then
-                      linkTarget=$(readlink "$targetPath" 2>/dev/null || true)
-                      if [[ ! "$linkTarget" == $homeFilePattern ]]; then
-                        # Not a home-manager symlink - check if contents match
-                        if cmp -s "$sourcePath" "$targetPath"; then
-                          echo "Existing file '$targetPath' is in the way of '$sourcePath', will be skipped since they are the same" >> "$collision_warnings"
-                        else
-                          echo "Existing file '$targetPath' would be clobbered by '$sourcePath'" >> "$collision_errors"
-                        fi
-                      fi
-                    fi
-                  ) &
-                done < <(find "$newGenFiles" \( -type f -or -type l \) -print0)
-                wait
-
-                # Print warnings
-                if [[ -s "$collision_warnings" ]]; then
-                  while IFS= read -r warning; do
-                    warnEcho "$warning"
-                  done < "$collision_warnings"
-                fi
-
-                # Check for errors
-                if [[ -s "$collision_errors" ]]; then
+                if (( ''${#errors[@]} )); then
                   errorEcho "Please set 'force = true' on the related file options to forcefully overwrite"
-                  while IFS= read -r error; do
-                    errorEcho "$error"
-                  done < "$collision_errors"
-                  rm -f "$collision_errors" "$collision_warnings"
+                  for e in "''${errors[@]}"; do
+                    errorEcho "$e"
+                  done
                   return 1
                 fi
-
-                rm -f "$collision_errors" "$collision_warnings"
               }
 
               checkNewGenCollision || exit 1

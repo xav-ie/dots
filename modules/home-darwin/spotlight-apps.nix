@@ -38,13 +38,13 @@
 
             for link in "$src"/*.app; do
               [ -e "$link" ] || continue
-              name="$(basename "$link")"
+              name="''${link##*/}"
               target="$(readlink -f "$link")"
               marker="$state/$name.source"
               managed="$managed$name|"
 
               # Skip when the existing copy already tracks the current store path.
-              if [ -d "$dst/$name" ] && [ "$(cat "$marker" 2>/dev/null)" = "$target" ]; then
+              if [ -d "$dst/$name" ] && [ -f "$marker" ] && [ "$(<"$marker")" = "$target" ]; then
                 continue
               fi
 
@@ -60,7 +60,8 @@
             # Remove copies whose source app no longer exists.
             for marker in "$state"/*.source; do
               [ -e "$marker" ] || continue
-              n="$(basename "$marker" .source)"
+              n="''${marker##*/}"
+              n="''${n%.source}"
               case "$managed" in
                 *"|$n|"*) ;;
                 *)

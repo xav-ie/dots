@@ -43,7 +43,6 @@
         # userChrome.css instead.
         home.activation.firefox-userchrome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           profilesRoot="$HOME/${ffDir}/Profiles"
-          [ -d "$profilesRoot" ] || exit 0
 
           for profile in "$profilesRoot"/*/; do
             [ -d "$profile" ] || continue
@@ -74,27 +73,36 @@
         # designated requirement as the csreq.
         home.activation.firefox-autoconfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           res="${ffApp}/Contents/Resources"
-          [ -d "$res" ] || exit 0
-          mkdir -p "$res/defaults/pref"
-          ln -sfn "${shared}/firefox.cfg"      "$res/firefox.cfg"
-          ln -sfn "${shared}/favicon-icons.js" "$res/favicon-icons.js"
-          ln -sfn "${pipMover}"                "$res/pip-mover.js"
-          ln -sfn "${src}/autoconfig.js"       "$res/defaults/pref/autoconfig.js"
-          ${lib.optionalString (resignIdentity != "") ''
-            if ! /usr/bin/codesign --verify "${ffApp}" >/dev/null 2>&1; then
-              identity=$(/usr/bin/security find-identity -v -p codesigning \
-                | grep -F ${lib.escapeShellArg resignIdentity} | head -1 \
-                | awk '{print $2}' || true)
-              if [ -n "$identity" ]; then
-                /usr/bin/codesign --force --sign "$identity" \
-                  --preserve-metadata=entitlements "${ffApp}" || true
-                # Gatekeeper rejects a quarantined bundle that isn't notarized.
-                /usr/bin/xattr -d com.apple.quarantine "${ffApp}" 2>/dev/null || true
-              else
-                echo "firefox-autoconfig: no codesigning identity matching '${resignIdentity}'; skipping re-sign" >&2
+          if [ -d "$res" ]; then
+            mkdir -p "$res/defaults/pref"
+            ln -sfn "${shared}/firefox.cfg"      "$res/firefox.cfg"
+            ln -sfn "${shared}/favicon-icons.js" "$res/favicon-icons.js"
+            ln -sfn "${pipMover}"                "$res/pip-mover.js"
+            ln -sfn "${src}/autoconfig.js"       "$res/defaults/pref/autoconfig.js"
+            ${lib.optionalString (resignIdentity != "") ''
+              seal="${config.xdg.stateHome}/firefox-autoconfig-seal"
+              sealKey() { echo "${pipMover} $(/usr/bin/stat -f '%i:%m' "${ffApp}/Contents/_CodeSignature/CodeResources" 2>/dev/null)"; }
+              if [ "$(cat "$seal" 2>/dev/null)" != "$(sealKey)" ]; then
+                if ! /usr/bin/codesign --verify "${ffApp}" >/dev/null 2>&1; then
+                  identity=$(/usr/bin/security find-identity -v -p codesigning \
+                    | grep -F ${lib.escapeShellArg resignIdentity} | head -1 \
+                    | awk '{print $2}' || true)
+                  if [ -n "$identity" ]; then
+                    /usr/bin/codesign --force --sign "$identity" \
+                      --preserve-metadata=entitlements "${ffApp}" || true
+                    # Gatekeeper rejects a quarantined bundle that isn't notarized.
+                    /usr/bin/xattr -d com.apple.quarantine "${ffApp}" 2>/dev/null || true
+                  else
+                    echo "firefox-autoconfig: no codesigning identity matching '${resignIdentity}'; skipping re-sign" >&2
+                  fi
+                fi
+                if /usr/bin/codesign --verify "${ffApp}" >/dev/null 2>&1; then
+                  mkdir -p "$(dirname "$seal")"
+                  sealKey > "$seal"
+                fi
               fi
-            fi
-          ''}
+            ''}
+          fi
         '';
       };
     };

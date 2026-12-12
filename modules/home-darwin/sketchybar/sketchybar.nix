@@ -100,18 +100,27 @@
         home.activation.notificationCenterHotkey = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           plist="$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"
           entry=":AppleSymbolicHotKeys:163"
-          run /usr/libexec/PlistBuddy -c "Delete $entry" "$plist" 2>/dev/null || true
-          run /usr/libexec/PlistBuddy \
-            -c "Add $entry dict" \
-            -c "Add $entry:enabled bool true" \
-            -c "Add $entry:value dict" \
-            -c "Add $entry:value:type string standard" \
-            -c "Add $entry:value:parameters array" \
-            -c "Add $entry:value:parameters:0 integer 65535" \
-            -c "Add $entry:value:parameters:1 integer 80" \
-            -c "Add $entry:value:parameters:2 integer 8388608" \
-            "$plist"
-          run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+          current=$(/usr/libexec/PlistBuddy \
+            -c "Print $entry:enabled" \
+            -c "Print $entry:value:type" \
+            -c "Print $entry:value:parameters:0" \
+            -c "Print $entry:value:parameters:1" \
+            -c "Print $entry:value:parameters:2" \
+            "$plist" 2>/dev/null || true)
+          if [ "$current" != $'true\nstandard\n65535\n80\n8388608' ]; then
+            run /usr/libexec/PlistBuddy -c "Delete $entry" "$plist" 2>/dev/null || true
+            run /usr/libexec/PlistBuddy \
+              -c "Add $entry dict" \
+              -c "Add $entry:enabled bool true" \
+              -c "Add $entry:value dict" \
+              -c "Add $entry:value:type string standard" \
+              -c "Add $entry:value:parameters array" \
+              -c "Add $entry:value:parameters:0 integer 65535" \
+              -c "Add $entry:value:parameters:1 integer 80" \
+              -c "Add $entry:value:parameters:2 integer 8388608" \
+              "$plist"
+            run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+          fi
         '';
 
         launchd.agents.sketchybar = {

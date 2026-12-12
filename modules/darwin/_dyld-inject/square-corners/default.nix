@@ -143,6 +143,16 @@ in
       _squareCornersPatchCars() {
         echo "==> square-corners:"
 
+        local RES_REL=System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources
+        local SYS_DIR=/$RES_REL
+        local CONVERGED=/var/aqua-patch/converged
+        local LIVE_KEY
+        LIVE_KEY="${carEditBin} $(for car in ${targetsArg}; do md5 -q "$SYS_DIR/$car" 2>/dev/null || true; done)"
+        if [ "$(cat "$CONVERGED" 2>/dev/null)" = "$LIVE_KEY" ]; then
+          echo "    already patched"
+          return 0
+        fi
+
         if ! csrutil status 2>&1 | grep -qi disabled; then
           echo "    skip: SIP enabled (boot Recovery, run: csrutil disable)"
           return 0
@@ -155,8 +165,6 @@ in
         local STAGE=/var/aqua-patch/stage
         local MOUNT=/var/aqua-patch/mnt
         local PRISTINE=/var/aqua-patch/pristine
-        local RES_REL=System/Library/CoreServices/SystemAppearance.bundle/Contents/Resources
-        local SYS_DIR=/$RES_REL
         mkdir -p "$STAGE" "$MOUNT" "$PRISTINE"
 
         local ROOT_DEVICE BASE_DISK
@@ -225,6 +233,7 @@ in
         done
 
         if [ "$NEED_INSTALL" -eq 0 ]; then
+          printf '%s' "$LIVE_KEY" > "$CONVERGED"
           umount "$PRISTINE" 2>/dev/null || true
           return 0
         fi
