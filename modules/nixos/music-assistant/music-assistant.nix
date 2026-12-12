@@ -19,9 +19,10 @@
         path = lib.mkBefore [ airplay-cli ];
 
         # The hass provider connects once at startup and gives up if Home Assistant is
-        # down, so restart with Home Assistant and wait until its API answers.
+        # down, so stop, start and restart with Home Assistant and wait until its API answers.
         after = [ "home-assistant.service" ];
         partOf = [ "home-assistant.service" ];
+        wantedBy = [ "home-assistant.service" ];
         serviceConfig = {
           ExecStartPre = "-${lib.getExe pkgs.curl} -so /dev/null --retry 100 --retry-delay 3 --retry-connrefused http://127.0.0.1:8123/";
           TimeoutStartSec = "6min";
