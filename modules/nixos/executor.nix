@@ -19,6 +19,11 @@
       # not an arbitrary directory inside one. Path within the snapshot is
       # relative to /home, e.g. "x/.executor/v2/cli".
       dataDirRelativeToHome = lib.removePrefix "/home/" dataDir;
+      inherit (config.stateBackup)
+        stage
+        keyFile
+        seal
+        ;
 
       # Boot readiness gate. `after = podman-mcp.service` only waits for the
       # container to launch — mcp-proxy still needs a few seconds to set up its
@@ -176,17 +181,14 @@
 
       # v2 persists state as PGlite directories plus installation.json under
       # EXECUTOR_DATA_DIR (apps/local/server/README.md). The backup splits
-      # into two sops files in secrets/, so each changes only when its
-      # contents do:
+      # into two sops files, staged in /var/lib/state-backups/secrets and
+      # uploaded to Google Drive (state-backup/state-backup.nix), so each changes only
+      # when its contents do:
       #
       #   executor-state.json — the rows of executor.pglite and
       #   mcp-auth.pglite (MCP OAuth clients and tokens) as one sops JSON
-      #   leaf per table CSV, plus installation.json. OAuth token rotation
-      #   rewrites a leaf or two a day, no more: the update goes through
-      #   sops's EDITOR path (verified against sops 3.13), which rebuilds
-      #   the document from the dump while sops keeps the ciphertext of
-      #   every leaf whose value did not change — a git diff touches just
-      #   the rotated lines instead of the whole file.
+      #   leaf per table CSV, plus installation.json, sealed afresh
+      #   whenever any of it changes.
       #
       #   executor-deployments.json — builds/ (deployments point at these
       #   blobs and fail with RuntimeBuildUnavailable without them) and
@@ -204,7 +206,9 @@
       # up and update").
       #
       # Restore (executor-restore-state, tested against a fresh install):
-      # sudo executor-unpack-state <repo> <dir> decrypts and unpacks both
+      # sudo state-backup-fetch <backup>, then sudo executor-unpack-state
+      # <backup> <dir> (or /var/lib/state-backups for this machine's last
+      # backup) decrypts and unpacks both
       # files; stop executor-web; start the same executor version once on an
       # empty EXECUTOR_DATA_DIR with the same keys so it creates the schema,
       # then stop it; run executor-restore-state <dir> <data dir>, which
@@ -212,8 +216,9 @@
       # table; copy installation.json, repositories/ and builds/ from the
       # same dir back; start executor-web and run executor-refresh-tools.
       #
-      # Decrypting both files needs the age identity in /etc/age/keys.txt,
-      # so executor-unpack-state and the backup unit run as root.
+      # Both files are encrypted to the state backups' own key
+      # (state-backup/state-backup.nix); executor-unpack-state reads this
+      # machine's copy of it, root only, or the file in STATE_BACKUP_KEY.
       unpackState = pkgs.writeShellApplication {
         name = "executor-unpack-state";
         runtimeInputs = [
@@ -226,13 +231,14 @@
         text = # sh
           ''
             if [ "$#" -ne 2 ]; then
-              echo "usage: executor-unpack-state <repo dir> <output dir>" >&2
+              echo "usage: executor-unpack-state <backup dir> <output dir>" >&2
               exit 2
             fi
             mkdir -p "$2"
             out=$2
             tmp=$(mktemp -d)
             trap 'rm -rf "$tmp"' EXIT
+            export SOPS_AGE_KEY_FILE=''${STATE_BACKUP_KEY:-${keyFile}}
             if [ -f "$1/secrets/executor-state.json" ]; then
               sops -d "$1/secrets/executor-state.json" > "$tmp/state.json"
               jq -r 'keys[]' "$tmp/state.json" | while IFS= read -r k; do
@@ -261,14 +267,14 @@
       # out of the snapshot, then drop the snapshot immediately.
       #
       # This needs root (btrfs subvolume administration is not grantable to
-      # a normal user without a setuid helper), so the unit runs as root and
-      # chowns the files it writes back to the user before exiting. If /home
+      # a normal user without a setuid helper), so the unit runs as root. If /home
       # is ever not a btrfs subvolume (a different host, a reinstall that
       # changes the layout), this falls back to tarring the live directory
       # directly — a best-effort snapshot, not a guaranteed-consistent one.
       backupState = pkgs.writeShellApplication {
         name = "executor-backup";
         runtimeInputs = [
+          pkgs.age
           pkgs.btrfs-progs
           pkgs.coreutils
           pkgs.findutils
@@ -280,110 +286,81 @@
         ];
         text = # sh
           ''
-                        repo=${userHome}/Projects/dots
-                        stamp_state=${userHome}/.local/state/executor-v2-state.sha256
-                        stamp_payload=${userHome}/.local/state/executor-v2-deployments.sha256
-                        [ -d "$repo/secrets" ] || exit 0
-                        [ -e ${dataDir}/executor.pglite ] || exit 0
+            stage=${stage}
+            stamp_state=$stage/executor-state.sha256
+            stamp_payload=$stage/executor-deployments.sha256
+            [ -e ${dataDir}/executor.pglite ] || exit 0
 
-                        snapshot=/.snapshots/executor-backup
-                        tmp=""
-                        # A snapshot is a subvolume: rm -rf can't remove it (read-only) and
-                        # walks all of /home trying. Always delete it as a subvolume.
-                        drop_snapshot() {
-                          if [ -e "$snapshot" ]; then btrfs subvolume delete "$snapshot" >/dev/null; fi
-                        }
-                        drop_snapshot
-                        tarsrc=${dataDir}
-                        cleanup() { drop_snapshot || true; if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; }
-                        if btrfs subvolume snapshot -r /home "$snapshot" >/dev/null 2>&1; then
-                          tarsrc="$snapshot/${dataDirRelativeToHome}"
-                        else
-                          echo "warning: /home is not a btrfs subvolume; backing up the live data dir without a snapshot" >&2
-                        fi
-                        trap cleanup EXIT
+            snapshot=/.snapshots/executor-backup
+            tmp=""
+            # A snapshot is a subvolume: rm -rf can't remove it (read-only) and
+            # walks all of /home trying. Always delete it as a subvolume.
+            drop_snapshot() {
+              if [ -e "$snapshot" ]; then btrfs subvolume delete "$snapshot" >/dev/null; fi
+            }
+            drop_snapshot
+            tarsrc=${dataDir}
+            cleanup() { drop_snapshot || true; if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; }
+            if btrfs subvolume snapshot -r /home "$snapshot" >/dev/null 2>&1; then
+              tarsrc="$snapshot/${dataDirRelativeToHome}"
+            else
+              echo "warning: /home is not a btrfs subvolume; backing up the live data dir without a snapshot" >&2
+            fi
+            trap cleanup EXIT
 
-                        tmp=$(mktemp -d)
-                        # PGlite has to write to open a database, so dump from copies.
-                        mkdir "$tmp/db" "$tmp/state" "$tmp/payload"
-                        for db in executor mcp-auth; do
-                          [ -e "$tarsrc/$db.pglite" ] || continue
-                          cp -a "$tarsrc/$db.pglite" "$tmp/db/"
-                          rm -f "$tmp/db/$db.pglite/postmaster.pid"
-                          node ${dumpTables} ${pglite} "$tmp/db/$db.pglite" "$tmp/state/$db"
-                        done
-                        cp -a "$tarsrc/installation.json" "$tmp/state/"
-                        cp -a "$tarsrc/repositories" "$tarsrc/builds" "$tmp/payload/"
-                        drop_snapshot
-                        cd "$repo"
-                        # Staging files from an interrupted run are harmless (gitignored),
-                        # but clear them so failed runs never leave droppings behind.
-                        rm -f secrets/.executor-state.tmp.json secrets/.executor-deployments.tmp.json
-
-                        # Each update stages a temp inside secrets/ and renames it into
-                        # place: same filesystem, so mv is an atomic rename(2) and a crash
-                        # can never truncate the committed secret (sops itself writes in
-                        # place, and a cross-device mv from $tmp would silently degrade to
-                        # copy+unlink). The two updates are also independent — one failing
-                        # must not block the other — while rc still marks the unit failed.
-                        backup_state() {
-                          state_sum=$(
-                            cd "$tmp/state" &&
-                              find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1
-                          ) || return 1
-                          [ "$state_sum" != "$(cat "$stamp_state" 2>/dev/null || true)" ] || return 0
-                          # `sops -e` would re-encrypt the whole document every run; the
-                          # EDITOR path instead rebuilds it and sops keeps the ciphertext
-                          # of unchanged leaves (verified against sops 3.13).
-                          cat > "$tmp/update-state" <<'EDITOR'
-            #!/bin/sh
-            # sops invokes: $EDITOR <decrypted document>. Rebuild it from $STATEDIR;
-            # sops reuses the old ciphertext for leaves whose value did not change.
-            f=$1
-            printf '{}\n' > "$f"
-            find "$STATEDIR" -type f | LC_ALL=C sort | while IFS= read -r p; do
-              k=''${p#"$STATEDIR"/}
-              jq --arg k "$k" --rawfile v "$p" '.[$k] = $v' "$f" > "$f.new" && mv "$f.new" "$f"
+            tmp=$(mktemp -d)
+            # PGlite has to write to open a database, so dump from copies.
+            mkdir "$tmp/db" "$tmp/state" "$tmp/payload"
+            for db in executor mcp-auth; do
+              [ -e "$tarsrc/$db.pglite" ] || continue
+              cp -a "$tarsrc/$db.pglite" "$tmp/db/"
+              rm -f "$tmp/db/$db.pglite/postmaster.pid"
+              node ${dumpTables} ${pglite} "$tmp/db/$db.pglite" "$tmp/state/$db"
             done
-            EDITOR
-                          chmod +x "$tmp/update-state" || return 1
-                          # Edit a copy: a crash mid-write can then only ever damage the
-                          # staging file, and the committed one stays parseable.
-                          if [ -f secrets/executor-state.json ]; then
-                            cp -p secrets/executor-state.json secrets/.executor-state.tmp.json || return 1
-                          fi
-                          STATEDIR="$tmp/state" EDITOR="$tmp/update-state" sops secrets/.executor-state.tmp.json </dev/null || return 1
-                          mv -f secrets/.executor-state.tmp.json secrets/executor-state.json || return 1
-                          chown ${defaultUser}:users secrets/executor-state.json || return 1
-                          mkdir -p "$(dirname "$stamp_state")" || return 1
-                          echo "$state_sum" > "$stamp_state" || return 1
-                          chown ${defaultUser}:users "$stamp_state" || return 1
-                          echo "wrote $repo/secrets/executor-state.json"
-                        }
+            cp -a "$tarsrc/installation.json" "$tmp/state/"
+            cp -a "$tarsrc/repositories" "$tarsrc/builds" "$tmp/payload/"
+            drop_snapshot
+            cd "$stage"
+            # Clear the staging files of an interrupted run.
+            rm -f secrets/.executor-deployments.tmp.json
 
-                        backup_payload() {
-                          # Reproducible tar, so unchanged contents hash the same and
-                          # are skipped.
-                          tar -C "$tmp/payload" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . \
-                            | zstd -q -19 -T0 > "$tmp/payload.tar.zst" || return 1
-                          payload_sum=$(sha256sum "$tmp/payload.tar.zst" | cut -d' ' -f1) || return 1
-                          [ "$payload_sum" != "$(cat "$stamp_payload" 2>/dev/null || true)" ] || return 0
-                          sops -e --input-type binary --output-type json --filename-override secrets/executor-deployments.json "$tmp/payload.tar.zst" > secrets/.executor-deployments.tmp.json || return 1
-                          mv -f secrets/.executor-deployments.tmp.json secrets/executor-deployments.json || return 1
-                          chown ${defaultUser}:users secrets/executor-deployments.json || return 1
-                          mkdir -p "$(dirname "$stamp_payload")" || return 1
-                          echo "$payload_sum" > "$stamp_payload" || return 1
-                          chown ${defaultUser}:users "$stamp_payload" || return 1
-                          echo "wrote $repo/secrets/executor-deployments.json"
-                        }
+            # Each update stages a temp inside secrets/ and renames it into
+            # place: same filesystem, so mv is an atomic rename(2) and a crash
+            # can never truncate the last good backup (a cross-device mv from
+            # $tmp would silently degrade to copy+unlink). The two updates are
+            # also independent — one failing must not block the other — while
+            # rc still marks the unit failed.
+            backup_state() {
+              state_sum=$(
+                cd "$tmp/state" &&
+                  find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1
+              ) || return 1
+              [ "$state_sum" != "$(cat "$stamp_state" 2>/dev/null || true)" ] || return 0
+              ${lib.getExe seal} "$tmp/state" executor-state.json || return 1
+              echo "$state_sum" > "$stamp_state" || return 1
+              echo "wrote $stage/secrets/executor-state.json"
+            }
 
-                        rc=0
-                        backup_state || rc=1
-                        backup_payload || rc=1
-                        # The last command sets the unit's exit status. An explicit
-                        # `exit $rc` here makes shellcheck 0.11 flag the trap-only
-                        # cleanup() as never invoked (SC2329) and fail the build.
-                        [ "$rc" -eq 0 ]
+            backup_payload() {
+              # Reproducible tar, so unchanged contents hash the same and
+              # are skipped.
+              tar -C "$tmp/payload" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . \
+                | zstd -q -19 -T0 > "$tmp/payload.tar.zst" || return 1
+              payload_sum=$(sha256sum "$tmp/payload.tar.zst" | cut -d' ' -f1) || return 1
+              [ "$payload_sum" != "$(cat "$stamp_payload" 2>/dev/null || true)" ] || return 0
+              sops -e --age "$(age-keygen -y ${keyFile})" --input-type binary --output-type json "$tmp/payload.tar.zst" > secrets/.executor-deployments.tmp.json || return 1
+              mv -f secrets/.executor-deployments.tmp.json secrets/executor-deployments.json || return 1
+              echo "$payload_sum" > "$stamp_payload" || return 1
+              echo "wrote $stage/secrets/executor-deployments.json"
+            }
+
+            rc=0
+            backup_state || rc=1
+            backup_payload || rc=1
+            # The last command sets the unit's exit status. An explicit
+            # `exit $rc` here makes shellcheck 0.11 flag the trap-only
+            # cleanup() as never invoked (SC2329) and fail the build.
+            [ "$rc" -eq 0 ]
           '';
       };
 
@@ -451,7 +428,8 @@
           executor = { inherit (cfg) subdomain port; };
         }
         // lib.mapAttrs' (
-          subdomain: _: lib.nameValuePair "executor-app-${lib.replaceStrings [ "." ] [ "-" ] subdomain}" {
+          subdomain: _:
+          lib.nameValuePair "executor-app-${lib.replaceStrings [ "." ] [ "-" ] subdomain}" {
             inherit subdomain;
             inherit (cfg) port;
           }
@@ -571,17 +549,13 @@
         };
 
         systemd.services.executor-backup = {
-          description = "Back up executor v2 state into the dots repo";
+          description = "Back up executor v2 state for upload to Google Drive";
+          onSuccess = [ "state-backup-upload.service" ];
           after = [ "executor-web.service" ];
-          # The state update decrypts through sops's EDITOR path, which
-          # needs an age identity; services do not inherit the login
-          # environment that usually points SOPS_AGE_KEY_FILE at this file.
-          environment.SOPS_AGE_KEY_FILE = "/etc/age/keys.txt";
           serviceConfig = {
             Type = "oneshot";
             # Root: btrfs subvolume snapshot/delete has no normal-user grant
-            # short of a setuid helper. backupState chowns what it writes in
-            # the user's repo back to defaultUser before exiting.
+            # short of a setuid helper.
             User = "root";
             ExecStart = lib.getExe backupState;
           };
