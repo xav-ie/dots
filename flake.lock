@@ -1486,11 +1486,11 @@
     },
     "nix-darwin-tcc": {
       "locked": {
-        "lastModified": 1794417766,
-        "narHash": "sha256-u+B4mhPUnsAJNbKcQ4tq1Tl25jkfNDfY9o2uGaReH3U=",
+        "lastModified": 1797047193,
+        "narHash": "sha256-0YuTVwYaqWYF+IzAaU+2J+tWR5leCCsprcnwho87XXM=",
         "owner": "xav-ie",
         "repo": "nix-darwin-tcc",
-        "rev": "9866c673a80ab365f90a0fe9453133db61d3224f",
+        "rev": "fba873eb501ddbd0962552183f75b7b39a85a9bc",
         "type": "github"
       },
       "original": {
