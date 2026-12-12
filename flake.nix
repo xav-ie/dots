@@ -65,6 +65,9 @@
     # 37s → 20s with eval-cores = 0. Back to stock nix once it ships.
     nix-src.url = "github:DeterminateSystems/nix-src/auto-parallelize";
     nixpkgs-bleeding.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Home Assistant 2026.12.2 (orjson security fix) ahead of nixos-unstable.
+    # Drop once nixos-unstable carries it.
+    nixpkgs-hass.url = "github:nixos/nixpkgs/c794b77c26cc";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nuenv.url = "github:xav-ie/nuenv";

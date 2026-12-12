@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.modules.nixos.praesidium =
     {
@@ -10,7 +11,8 @@
       dashboardDir = "/var/lib/home-dashboard";
       packagesDir = "/var/lib/hass-packages";
       integrationsDir = "/var/lib/hass-integrations";
-      home-assistant-custom = pkgs.home-assistant.override {
+      pkgs-hass = import inputs.nixpkgs-hass { inherit (pkgs.stdenv.hostPlatform) system; };
+      home-assistant-custom = pkgs-hass.home-assistant.override {
         # ZHA's radio thread survives a setup cancelled mid-connect, and the
         # interpreter waited on it at exit, so stopping Home Assistant within
         # seconds of a start hung until systemd killed it 90 s later.
@@ -56,7 +58,7 @@
             mediaDir = "/media/hass";
             # Per-segment colors, gradients and effects for the Aqara T1 strip over ZHA.
             customComponents = [
-              (pkgs.buildHomeAssistantComponent rec {
+              (pkgs-hass.buildHomeAssistantComponent rec {
                 owner = "absent42";
                 domain = "aqara_advanced_lighting";
                 version = "1.3.6";

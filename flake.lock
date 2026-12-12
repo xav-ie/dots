@@ -1609,6 +1609,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-hass": {
+      "locked": {
+        "lastModified": 1796944271,
+        "narHash": "sha256-+/XtSZhu8Z5dlV9DrryybKyprpV9G7El1kWZemzLOQo=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "c794b77c26cced30be97f482ad05f232364bfd38",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "c794b77c26cc",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs-lib": {
       "locked": {
         "lastModified": 1791085218,
@@ -2091,6 +2107,7 @@
         "nix-vscode-extensions": "nix-vscode-extensions",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-bleeding": "nixpkgs-bleeding",
+        "nixpkgs-hass": "nixpkgs-hass",
         "nixpkgs-lib": "nixpkgs-lib",
         "nixpkgs-lib-v1-merge": "nixpkgs-lib-v1-merge",
         "nixpkgs-stable": "nixpkgs-stable",
