@@ -162,6 +162,16 @@ in
   # ── atticd: the binary cache ────────────────────────────────────────────────
   services.atticd = {
     enable = true;
+    # atticd reassembles a chunked NAR fetching only 2 chunks from R2 at a time,
+    # and each R2 GET takes ~150 ms, capping downloads near 350 KB/s. 32 in
+    # flight serves the NARs pushed while chunking was on several times faster.
+    package = pkgs.attic-server.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace server/src/api/binary_cache.rs \
+          --replace-fail 'merge_chunks(chunks, streamer, storage, 2)' \
+                         'merge_chunks(chunks, streamer, storage, 32)'
+      '';
+    });
     environmentFile = config.sops.secrets."atticd/env".path;
     settings = {
       # Fronted by nginx below.
@@ -174,9 +184,13 @@ in
         # endpoint omitted — from AWS_ENDPOINT_URL in the sops env file, keeping
         # the account id out of this public repo.
       };
-      # Content-defined chunking for dedup across pushes.
+      # Chunking off: each NAR is one zstd object, and atticd answers a NAR
+      # request with a redirect to a presigned R2 URL, so downloads come
+      # straight from Cloudflare instead of through this box one chunk at a
+      # time. Dedup only saved ~$0.25/month of R2 storage. The sizes below
+      # stay because atticd requires them.
       chunking = {
-        "nar-size-threshold" = 65536;
+        "nar-size-threshold" = 0;
         "min-size" = 16384;
         "avg-size" = 65536;
         "max-size" = 262144;

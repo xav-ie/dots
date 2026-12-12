@@ -18,11 +18,6 @@
 # repo variable) for `extra-trusted-public-keys`.
 [
   {
-    name = "canada";
-    repo = "xav-ie/canada";
-    key = "canada:JLsKjnlZ/arNjPhqL8lj9RtSEgOo5ykB5fT5TIQdjCw=";
-  }
-  {
     name = "browser-session-mcp";
     repo = "xav-ie/browser-session-mcp";
     key = "browser-session-mcp:4f8gtvt2/RI9gGFU3zAvDhMJO7jwNv3t06fy7ayaV3M=";
