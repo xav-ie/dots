@@ -165,7 +165,10 @@ in
     # atticd reassembles a chunked NAR fetching only 2 chunks from R2 at a time,
     # and each R2 GET takes ~150 ms, capping downloads near 350 KB/s. 32 in
     # flight serves the NARs pushed while chunking was on several times faster.
+    # GC reaped only one 500 chunk batch per run, so orphans piled up in R2;
+    # the patch drains them all each run, 500 per statement.
     package = pkgs.attic-server.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./arca/attic-gc-batches.patch ];
       postPatch = (old.postPatch or "") + ''
         substituteInPlace server/src/api/binary_cache.rs \
           --replace-fail 'merge_chunks(chunks, streamer, storage, 2)' \
@@ -201,6 +204,9 @@ in
       };
     };
   };
+
+  # atticd logs only errors without RUST_LOG, which hid GC progress and failures.
+  systemd.services.atticd.environment.RUST_LOG = "warn,attic_server::gc=info";
 
   # Bound atticd's memory so a spike is a clean OOM-kill
   systemd.services.atticd.serviceConfig = {
