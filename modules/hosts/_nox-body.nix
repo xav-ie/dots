@@ -291,23 +291,7 @@ in
             headset-mute = "${pkgs.pkgs-mine.virtual-headset}/bin/virtual-headset toggle-mute";
             move-pip = "${pkgs.pkgs-mine.move-pip}/bin/move-pip";
             confirm-open = "${pkgs.pkgs-mine.confirm-open}/bin/confirm-open";
-            spotlight-clipboard =
-              pkgs.writeText "spotlight-clipboard.js" # javascript
-                ''
-                  ObjC.import('CoreGraphics');
-                  function key(code, flags = 0x100010) {
-                    for (const down of [true, false]) {
-                      const e = $.CGEventCreateKeyboardEvent($(), code, down);
-                      $.CGEventSetFlags(e, flags);
-                      $.CGEventPost($.kCGHIDEventTap, e);
-                    }
-                  }
-                  key(49); // space
-                  delay(0.4);
-                  key(21); // 4
-                  delay(0.6);
-                  key(125, 0xa00000); // down (fn+numpad flags, like a real arrow): select first entry
-                '';
+            screenshare-ui = "${pkgs.pkgs-mine.screenshare-ui}/bin/screenshare-ui";
           in
           # sh
           ''
@@ -348,10 +332,8 @@ in
             ctrl + alt - f : yabai -m window --toggle float;\
              yabai -m window --grid 4:4:1:1:2:2
 
-            # Straight into Spotlight's Clipboard history (Spotlight's own cmd+4 tab).
-            # Right-cmd device bit (0x10) so it doesn't hit our own `lcmd - 4` (Chrome);
-            # `skhd -k "rcmd - 4"` drops the cmd flag and just types "4".
-            ctrl + alt - v : /usr/bin/osascript -l JavaScript ${spotlight-clipboard}
+            # screenshare-ui's clipboard history picker, hidden from screen capture.
+            ctrl + alt - v : ${screenshare-ui} clipboard
 
             ctrl + alt - s : yabai -m window --toggle sticky;\
               yabai -m window --toggle topmost;\

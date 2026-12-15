@@ -2185,11 +2185,11 @@
     },
     "screenshare-ui": {
       "locked": {
-        "lastModified": 1794513737,
-        "narHash": "sha256-sSj10wyIRwlOnG9S/sq2tjJoUsKUOR25QBzqTl7nI1U=",
+        "lastModified": 1797130653,
+        "narHash": "sha256-AOc+4puJTMJ2ZLEezmWGmHBfU5HQ7JmX+qWY2de06gE=",
         "ref": "refs/heads/main",
-        "rev": "904fca4b0dbc8e1902d9359166d6233c6d0552fe",
-        "revCount": 30,
+        "rev": "edc1762a55347142a8b24c4235edbe44dc0f61af",
+        "revCount": 31,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/screenshare-ui"
       },
