@@ -153,9 +153,7 @@
     # vendored
     # Claude Code marketplaces (pinned for reproducibility)
     claude-marketplace-context-mode.flake = false;
-    # PR mksglu/context-mode#958: standalone hooks/cache-heal.mjs so dots can
-    # symlink the hook straight from the input.
-    claude-marketplace-context-mode.url = "github:xav-ie/context-mode/extract-cache-heal-hook";
+    claude-marketplace-context-mode.url = "github:mksglu/context-mode/v2.2.20";
     claude-marketplace-egm.flake = false;
     claude-marketplace-egm.url = "github:google/elephant-goldfish-model";
     claude-marketplace-official.flake = false;

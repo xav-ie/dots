@@ -165,56 +165,6 @@
               echo '{ "hooks": {} }' > "$out/plugins/${name}/hooks.json"
             '';
 
-          # Apply not-yet-merged fixes (fork branches; upstream has PRs disabled)
-          # on top of the pinned context-mode input. Kept off marketplace.src
-          # (like stripPluginHooks) so findInputName still resolves the raw
-          # input for claude-update-marketplaces.
-          patchedContextMode = pkgs.applyPatches {
-            name = "context-mode-patched";
-            src = inputs.claude-marketplace-context-mode;
-            patches =
-              map
-                (
-                  p:
-                  pkgs.fetchpatch {
-                    name = "context-mode-${p.branch}.patch";
-                    url = "https://github.com/xav-ie/context-mode/compare/589d8214d56740a28b5f7bf63167743d586b0b40...${p.head}.diff";
-                    inherit (p) hash;
-                  }
-                )
-                [
-                  # remove chdir
-                  {
-                    branch = "no-server-chdir";
-                    head = "ed5f1aa856f24ea4c8a9e503ca8dc985add38b1e";
-                    hash = "sha256-O+RemxMk02/rzv/BSorzhSsEphkS6TbhaK6Aij5Heec=";
-                  }
-                  # resolve bun from $PATH
-                  {
-                    branch = "bun-path-detection";
-                    head = "cc86d59d611167a3049e7279e43c33053e6ce875";
-                    hash = "sha256-0x5SDMgEXkZk/cjK5utzwi9qJITiHau8dUMGhNT5HuY=";
-                  }
-                  # bash test portability
-                  {
-                    branch = "nix-test-bash";
-                    head = "48c0ec20d5d77927b22842f7566ddde5f64ec429";
-                    hash = "sha256-aHaAdQI9eTw4X59ROFT+ApcrlmkTWLkWP/3bXH5q4lw=";
-                  }
-                ]
-              ++ [
-                # Session start text cut to the tool routing (about 0.8k tokens
-                # less per session and per subagent prompt).
-                ./context-mode-compact-routing-block.patch
-                # ctx-* skills are slash commands only; hidden from the model's
-                # skill listing.
-                ./context-mode-hide-ctx-skills.patch
-                # Boot never writes settings.json: managed-settings.json enables
-                # the plugin and owns its cache-heal hook.
-                ./context-mode-no-settings-writes.patch
-              ];
-          };
-
           # prismantis' marketplace installs its plugin from a release archive,
           # a cache copy allowManagedHooksOnly won't run (a managed hooks module
           # loads only in place from its marketplace folder). Unpack the archive
@@ -257,8 +207,6 @@
               source =
                 if name == "osgrep" then
                   stripPluginHooks name marketplace.src
-                else if name == "context-mode" then
-                  patchedContextMode
                 else if name == "prismantis" then
                   prismantisMarketplace
                 else if name == "terminal-browser" then
@@ -544,27 +492,6 @@
                 _override_plugin_mcp
               '';
 
-          # setup-plugins won't reinstall an already-present version, and
-          # /ctx-upgrade re-fetches unpatched upstream — so the installed cache
-          # drifts back to unpatched. Re-sync the patched runtime files into the
-          # matching-version cache dir on every activation (version-guarded so a
-          # newer upstream version is left untouched, not clobbered).
-          home.activation.claudeContextModeSync =
-            lib.hm.dag.entryAfter [ "claudePluginSync" ] # sh
-              ''
-                mp="${patchedContextMode}"
-                ver="$(${pkgs.jq}/bin/jq -r '.plugins[0].version' "$mp/.claude-plugin/marketplace.json")"
-                cdir="${config.home.homeDirectory}/.claude/plugins/cache/context-mode/context-mode/$ver"
-                if [ -d "$cdir" ]; then
-                  install -m644 "$mp/start.mjs" "$cdir/start.mjs"
-                  install -m644 "$mp/hooks/find-bun.mjs" "$cdir/hooks/find-bun.mjs"
-                  install -m644 "$mp/hooks/routing-block.mjs" "$cdir/hooks/routing-block.mjs"
-                  for s in "$mp"/skills/ctx-*; do
-                    install -m644 "$s/SKILL.md" "$cdir/skills/$(basename "$s")/SKILL.md"
-                  done
-                fi
-              '';
-
           home.packages = [
             claude-package
             claude-native
@@ -629,8 +556,6 @@
             ".claude/CLAUDE.md".source =
               config.lib.file.mkOutOfStoreSymlink "${config.dotFilesDir}/modules/claude/CLAUDE.md";
             ".claude/plugins/known_marketplaces.json".text = knownMarketplacesJson;
-            ".claude/hooks/context-mode-cache-heal.mjs".source =
-              "${inputs.claude-marketplace-context-mode}/hooks/cache-heal.mjs";
           }
           # Nushell hook scripts: each gets a live-editable .nu plus a store
           # wrapper (~/.claude/<name>) that pins the interpreter. settings.json

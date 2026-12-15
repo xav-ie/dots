@@ -4,7 +4,7 @@
 # name its marketplace's source). A plugin server can only be allowlisted by its
 # exact command (names may not contain the ":" in
 # "plugin:context-mode:context-mode"), and that command embeds the installed
-# plugin version, so derive it from the pinned marketplace input.
+# plugin version, so derive it from the pinned marketplace input's plugin.json.
 {
   homeDirectory,
   inputs,
@@ -13,8 +13,10 @@
   pkgs,
 }:
 let
-  src = inputs.claude-marketplace-context-mode;
-  inherit (builtins.fromJSON (builtins.readFile "${src}/.claude-plugin/plugin.json")) version;
+  contextMode = builtins.fromJSON (
+    builtins.readFile "${inputs.claude-marketplace-context-mode}/plugins/claude-code/.claude-plugin/plugin.json"
+  );
+  contextModeServer = contextMode.mcpServers.context-mode;
   base = builtins.fromJSON (builtins.readFile ./managed-settings.json);
   modMarketplaces = lib.filterAttrs (_: marketplace: marketplace.managedHooks) marketplaces;
   mods = lib.concatMap (
@@ -31,9 +33,12 @@ pkgs.writeText "managed-settings.json" (
         ++ [
           {
             serverCommand = [
-              "node"
-              "${homeDirectory}/.claude/plugins/cache/context-mode/context-mode/${version}/start.mjs"
-            ];
+              contextModeServer.command
+            ]
+            ++ map (lib.replaceStrings
+              [ "\${CLAUDE_PLUGIN_ROOT}" ]
+              [ "${homeDirectory}/.claude/plugins/cache/context-mode/context-mode/${contextMode.version}" ]
+            ) contextModeServer.args;
           }
         ]
         # A mod's $.tool.register tools are served from a local MCP server at

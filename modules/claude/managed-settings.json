@@ -98,14 +98,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/context-mode-cache-heal.mjs"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "~/.claude/hooks/refguard session-context",
             "timeout": 5
           }

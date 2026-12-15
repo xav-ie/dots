@@ -315,16 +315,16 @@
     "claude-marketplace-context-mode": {
       "flake": false,
       "locked": {
-        "lastModified": 1784063518,
-        "narHash": "sha256-HbdqEfey122TFbn0yG4n7hGYpZGIQSORZQw662SubuA=",
-        "owner": "xav-ie",
+        "lastModified": 1797197964,
+        "narHash": "sha256-KsKP7To7if9u713SiQQWRmNiqwWpliot8TddZc2TEUI=",
+        "owner": "mksglu",
         "repo": "context-mode",
-        "rev": "6ffd713c14dcd95df3ee024692732d8f0b1ce693",
+        "rev": "f9dbfa1430fac336c2435644bc531ac283476d59",
         "type": "github"
       },
       "original": {
-        "owner": "xav-ie",
-        "ref": "extract-cache-heal-hook",
+        "owner": "mksglu",
+        "ref": "v2.2.20",
         "repo": "context-mode",
         "type": "github"
       }
