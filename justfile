@@ -235,13 +235,19 @@ test-pip:
 # laptop's is fine — and paste them here. Prompted rather than taken as arguments
 
 # so the tokens stay out of shell history. Run `just` after.
-slack-tokens:
+# `name` is the server: `slack` (posts allowed) or `slack-b` (read only).
+slack-tokens name="slack":
     #!/usr/bin/env nu
+    let name = "{{name}}"
+    if $name not-in ["slack" "slack-b"] {
+      error make { msg: $"unknown Slack server '($name)', expected slack or slack-b" }
+    }
+    print $"Tokens for ($name)."
     print "In a browser signed into Slack, open https://app.slack.com and press F12."
     print ""
-    print "xoxc — Console tab, paste this and copy the result:"
+    print "xoxc — Console tab, paste this and copy the token next to the workspace you want:"
     print ""
-    print "    Object.values(JSON.parse(localStorage.localConfig_v2).teams)[0].token"
+    print "    Object.values(JSON.parse(localStorage.localConfig_v2).teams).map(t => t.name + '  ' + t.token).join('\\n')"
     print ""
     let xoxc = (input "  paste xoxc: " | str trim)
     print ""
@@ -263,9 +269,9 @@ slack-tokens:
     }
 
     print $"  xoxc ($xoxc | str substring 0..12)…   xoxd ($xoxd | str substring 0..12)…"
-    sudo sops set secrets/main.yaml '["slack"]["xoxc_token"]' $'"($xoxc)"'
-    sudo sops set secrets/main.yaml '["slack"]["xoxd_token"]' $'"($xoxd)"'
-    print "Updated Slack tokens in secrets/main.yaml. Run `just` to re-render + restart the proxy."
+    sudo sops set secrets/main.yaml $'["($name)"]["xoxc_token"]' $'"($xoxc)"'
+    sudo sops set secrets/main.yaml $'["($name)"]["xoxd_token"]' $'"($xoxd)"'
+    print $"Updated ($name) tokens in secrets/main.yaml. Run `just` to re-render + restart the proxy."
 
 # Secrets are rendered from sops into ~/.cache/esphome, which is kept 0700
 # rather than cleaned up: the compile cache there embeds the same secrets

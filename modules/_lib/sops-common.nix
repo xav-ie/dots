@@ -67,6 +67,14 @@
         owner = config.defaultUser;
         mode = "0400";
       };
+      secrets."slack-b/xoxc_token" = {
+        owner = config.defaultUser;
+        mode = "0400";
+      };
+      secrets."slack-b/xoxd_token" = {
+        owner = config.defaultUser;
+        mode = "0400";
+      };
 
       # Discord web user token
       # See: https://discordpy-self.readthedocs.io/en/latest/authenticating.html
