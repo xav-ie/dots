@@ -359,7 +359,8 @@ in
         # - Ctrl-hover shows the destination in a status bar, red with `≠` when
         #   address-like link text names a different host
         # - Ctrl-click on an existing path copies it (absolute, `:line` kept)
-        #   with the clipboard toast; scheme-less `host.tld/path` opens as https
+        #   with the clipboard toast; scheme-less `host.tld/path` opens as https,
+        #   and `owner/repo#N` opens that GitHub issue or pull request
         # - `herdr terminal open-url` opens on the attached client's machine, and
         #   `pane.links` lists the viewport's links as Ctrl-hover classifies them
         #   (both for herdr-fingers, which runs on the server)
