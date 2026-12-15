@@ -588,6 +588,22 @@
         "type": "github"
       }
     },
+    "edit-broker-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797369776,
+        "narHash": "sha256-O7oPqwQZccTSrzn8Z8ka9vfrGRQuj1dLtfLRQsF8xGg=",
+        "ref": "refs/heads/main",
+        "rev": "38acfa179a78b870db67d20ad5c9c1915a9d866c",
+        "revCount": 3,
+        "type": "git",
+        "url": "ssh://git@github.com/xav-ie/edit-broker.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/xav-ie/edit-broker.git"
+      }
+    },
     "executor-src": {
       "flake": false,
       "locked": {
@@ -2074,6 +2090,7 @@
         "crane": "crane",
         "ctpv": "ctpv",
         "disko": "disko",
+        "edit-broker-src": "edit-broker-src",
         "executor-src": "executor-src",
         "fenix": "fenix",
         "flake-compat": "flake-compat",

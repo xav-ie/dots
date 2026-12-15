@@ -41,6 +41,7 @@
   # stream it. Forwarded to the bar below.
   uair,
   bun-demincer-src,
+  edit-broker-src,
   executor-src,
   generate-kaomoji,
   mcp-atlassian-src,
@@ -262,4 +263,6 @@ rec {
   };
   snippet-mcp = pkgs.callPackage ./snippet-mcp { };
   vibe-kanban = pkgs.callPackage ./vibe-kanban { };
+  # linux-only: the systemd service modules/nixos/edit-broker.nix runs it.
+  edit-broker = pkgs.callPackage ./edit-broker { src = edit-broker-src; };
 })

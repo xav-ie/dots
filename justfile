@@ -276,6 +276,22 @@ slack-tokens name="slack":
     sudo sops set secrets/main.yaml $'["($name)"]["xoxd_token"]' $'"($xoxd)"'
     print $"Updated ($name) tokens in secrets/main.yaml. Run `just` to re-render + restart the proxy."
 
+# Refresh the edit-broker service's upstream credentials (modules/nixos/edit-broker.nix).
+# The broker opens a browser sign-in page and listens on 127.0.0.1:47815 for the
+# callback; over ssh, forward it (`ssh -L 47815:127.0.0.1:47815`) and open the
+# printed URL locally. The env lines land in sops; run `just` after.
+
+edit-broker-signin:
+    #!/usr/bin/env nu
+    # stderr (URL, status) streams live; stdout carries only the env lines.
+    let lines = (nix run .#edit-broker -- signin | lines)
+    let dotenv = ($lines | where $it =~ '^ZED_' | str join "\n")
+    if ($dotenv | is-empty) {
+      error make { msg: "signin returned no credentials" }
+    }
+    sudo sops set secrets/main.yaml '["edit-broker-env"]' ($dotenv | to json)
+    print "Updated edit-broker-env in secrets/main.yaml. Run `just` to re-render + restart the broker."
+
 # Secrets are rendered from sops into ~/.cache/esphome, which is kept 0700
 # rather than cleaned up: the compile cache there embeds the same secrets
 # anyway, and keeping it makes rebuilds fast.

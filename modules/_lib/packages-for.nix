@@ -30,6 +30,7 @@ import (inputs.self + "/packages") (
     isLinux = lib.hasSuffix "-linux" system;
     inherit (inputs)
       bun-demincer-src
+      edit-broker-src
       executor-src
       mcp-atlassian-src
       protonmail-mcp-src

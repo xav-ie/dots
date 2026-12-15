@@ -213,6 +213,10 @@
     # (SMS/RCS). Fetched over ssh with the invoking user's key.
     rcsd-src.url = "git+ssh://git@github.com/xav-ie/rcsd.git";
     rcsd-src.flake = false;
+    # Private edit-broker: the local edit-prediction service cursortab (nvim)
+    # talks to. Fetched over ssh with the invoking user's key.
+    edit-broker-src.url = "git+ssh://git@github.com/xav-ie/edit-broker.git";
+    edit-broker-src.flake = false;
     # rcsd's web client.
     rcsd-web-src.url = "git+ssh://git@github.com/xav-ie/rcsd-web.git";
     rcsd-web-src.flake = false;

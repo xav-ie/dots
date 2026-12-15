@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   config = {
     environment = {
@@ -137,6 +137,31 @@
       secrets."shell-env" = {
         owner = config.defaultUser;
         mode = "0400";
+      };
+
+      # Editor AI provider keys, dotenv like shell-env. On Linux only root reads it,
+      # handing it to the ai-broker service (modules/nixos/ai-broker.nix), so the
+      # user's shells skip it. darwin has no broker yet, so there the shells
+      # source it as before.
+      secrets."ai-broker-env" =
+        if pkgs.stdenv.hostPlatform.isDarwin then
+          {
+            owner = config.defaultUser;
+            mode = "0400";
+          }
+        else
+          {
+            mode = "0400";
+            restartUnits = [ "ai-broker.service" ];
+          };
+
+      # Upstream account credentials (dotenv) for the private edit-broker
+      # service (modules/nixos/edit-broker.nix). Linux only, root 0400: the
+      # service's EnvironmentFile, never in the user's shells. Refresh with
+      # `just edit-broker-signin`.
+      secrets."edit-broker-env" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        mode = "0400";
+        restartUnits = [ "edit-broker.service" ];
       };
 
       # Firefox per-profile link router rules (packages/firefox-router). One
