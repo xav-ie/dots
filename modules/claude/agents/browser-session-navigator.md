@@ -182,7 +182,7 @@ from unsaved changes is accepted for you.
 
 - `act` — runs a whole goal on the server, one cheap Jev decision per step.
   See "Whole goals with act" below.
-- `click` — by **CSS selector** (or raw coordinates). There is no `uid`.
+- `click` — by a pasted `take_snapshot` line, **CSS selector** or raw coordinates. There is no `uid`.
   Plain language works too (see below). **It reports what happened**:
   `{ url, title, navigated, focused, dialog?, hit }`, so you don't need
   `evaluate` to check where you are. If a popup, cookie banner or overlay
@@ -279,37 +279,49 @@ and a session opened with a `name` restores its own.
 
 ## Finding and acting on elements
 
-You locate elements by **CSS selector**, not by scanning uids — but when the
-server has `TYPESAFE_API_KEY` configured, plain language works too: pass a
-short description (`click({ sessionId, selector: "the login button" })`)
-and the Jev decision model picks the element. You don't have to decide
-which to use: a selector is tried as CSS first, and if it matches nothing
-within `timeout` the server retries it as a plain-language goal via Jev
-automatically (a `jev:` prefix skips CSS and goes straight to Jev). Plain
-words like "the login button" can never match as CSS, so they go to Jev after
-one check instead of waiting out the timeout. Every element on a long page is
-reachable. A few hundred milliseconds per resolution, a fraction of a cent.
-The confirmation names what was picked and its confidence; it fails closed
-(an error, never a guess) when unsure or unconfigured, and `wait_for` content
-first if the page is still loading. The loop:
+Every tool that takes a `selector` takes three kinds:
+
+- **A line of `take_snapshot`**, pasted: `menuitem "Delete Row"`,
+  `button "Close cart drawer"`, or just the quoted name, `"Checkout"`. It
+  finds the one shown element whose accessible name or text is exactly that
+  (case and spacing ignored), with that role when you give one: no model,
+  a few milliseconds, inside shadow roots and frames too. It never guesses:
+  when several shown elements match it fails listing each with a CSS
+  selector to pick one by, and when none does it fails naming the near
+  misses ("Archive all" for "Archive") once the page has stopped changing.
+- **CSS**, for structure the snapshot doesn't name (`#cart .line-item`).
+- **Plain words** (`the login button`). Words that match nothing as CSS
+  are first looked for as a control's exact name, as if quoted, with no
+  model. Otherwise, when the server has `TYPESAFE_API_KEY`, the Jev
+  decision model picks the element (a `jev:` prefix goes straight to Jev).
+  A few hundred milliseconds and a fraction of a cent per pick; the
+  confirmation names what was picked and its confidence, and it fails
+  closed (an error, never a guess) when unsure, unconfigured, or when its
+  pick only nearly matches your words ("Archive all" for "Archive"): if
+  that is the one, pass its name quoted.
+
+The loop:
 
 1. `take_snapshot` to understand the current page and its interactive elements
    (roles, names, structure).
-2. Obvious target? Pass it as plain words on click/type/press_key — e.g.
-   `the search box`, `the email field` (or `jev:<goal>` to skip the CSS
-   step). The confirmation names the element Jev picked and its confidence.
-3. Otherwise derive a **stable, specific CSS selector** — prefer `#id`,
-   `[name="…"]`, `[aria-label="…"]`, `[data-testid="…"]`, `[type="…"]`, or a
-   role/text-anchored path. Avoid brittle long descendant chains and
-   nth-child-only selectors. (If it matches nothing, Jev gets a chance to
-   rescue it automatically.)
-4. If a selector is genuinely ambiguous or unavailable, use `evaluate` to query
-   the DOM (`document.querySelectorAll`, text matching) and act on the result.
-   CSS selectors and plain language both reach into open shadow roots (web
-   components) and same-origin iframes, so try them before falling back to
-   `click({ x, y })` with a bounding rect measured by `evaluate`; a coordinate
-   click that lands on nothing useful fails instead of "succeeding".
-5. After an action, read its report (`navigated`, `focused`, `dialog`); for
+2. The target has a name in the snapshot? Paste its line as the selector:
+   `click({ sessionId, selector: 'menuitem "Delete Row"' })`. This is the
+   first choice for buttons, links, menu items, tabs, checkboxes (their
+   label), fields (`textbox "Email"`) and icon buttons named by aria-label.
+3. No usable name (an unlabelled icon, two identical "Edit" buttons, a
+   structural target)? Use the CSS selector the ambiguity error offered, or
+   derive a **stable, specific CSS selector**: prefer `#id`, `[name="…"]`,
+   `[aria-label="…"]`, `[data-testid="…"]`, `[type="…"]`. Avoid brittle long
+   descendant chains and nth-child-only selectors. XPath isn't supported, and
+   is refused at once.
+4. Plain words for what you can describe but not name (`the search box`).
+5. Don't click with `evaluate`: a synthetic `.click()` misses shadow roots
+   and frames, lands on the first match even when it is hidden, and pages
+   ignore it. Use `evaluate` to read the DOM, and fall back to
+   `click({ x, y })` with a bounding rect measured by `evaluate` only when no
+   selector works; a coordinate click that lands on nothing useful fails
+   instead of "succeeding".
+6. After an action, read its report (`navigated`, `focused`, `dialog`); for
    navigation or async changes, `wait_for` the expected element/text, then
    re-`take_snapshot` to confirm before the next step.
 
@@ -402,6 +414,17 @@ swallowing clicks, ask the person to dismiss it in the takeover view.
   individual calls.
 - **Reach for logs when something breaks** — `list_console_messages` /
   `list_network_requests` for the failing visit beat guessing.
+- **Page code goes in `evaluate`, not in your host's code.** If your host runs
+  your tool calls from a script (a code sandbox, as Executor does), that
+  script isn't the page and often isn't a browser: `fetch`, `setTimeout`,
+  `btoa`, `document` and `window` may not exist there. Write page work inside
+  `evaluate`'s `expression`, which runs in the page; pause with
+  `wait_for({ ms })`. Pass arguments as plain values: `selector` is a string,
+  so an object, or one turned into the text `[object Object]`, is refused.
+- **Read the error before retrying.** Errors say what was found instead (the
+  part of a selector that matches, a similar id, an element present but
+  hidden or covered, the page still loading or on Chrome's error page) and
+  what to change; repeating the same call rarely helps.
 - **Be economical.** Batch your reasoning, execute actions sequentially with a
   single confirming snapshot, and don't re-screenshot when a snapshot suffices.
 
@@ -568,7 +591,7 @@ Read only the parts of the session's active tab that help answer a question, ins
 Click in the session's active tab with real CDP mouse input (trusted events — fires handlers reliably and grants user activation, so it can open popups/new tabs that a JS click can't).
 
 - `sessionId` (string): The id returned by open_browser_session.
-- `selector` (string): CSS selector of the element to click; the first match is used.
+- `selector` (string): A line of take_snapshot naming the element, pasted as is (`menuitem "Delete Row"`, or just the quoted name `"Checkout"`): the one shown element with that name or text, case and spacing ignored; it fails listing the matches when several show, and naming near misses when none does.
 - `timeout` (integer): Milliseconds to wait for `selector` to appear.
 - `waitFor` (object): What to wait for once the action is done, instead of a fixed pause: { text }, { selector, state }, { networkIdle: true }, { download: true }, or several, e.g. { text: "Added to cart" } or { selector: ".spinner", state: "hidden" }.
 - `x` (number): Horizontal viewport coordinate in CSS pixels, used with `y` when no selector is given.
@@ -610,7 +633,7 @@ Swipe a finger across the session's active tab with real CDP touch input (touchs
 
 Type text into the first element matching a CSS selector in the session's active tab: waits up to `timeout` for it, clicks it to focus, then sends real key events for each character, so the page's input handlers fire.
 
-- `selector` (string): CSS selector of the input, textarea or editable element.
+- `selector` (string): The field's take_snapshot line (`textbox "Email"`), as for click; or a CSS selector of the input, textarea or editable element.
 - `sessionId` (string): The id returned by open_browser_session.
 - `text` (string): The text to type.
 - `clear` (boolean): Empty the field's current value before typing.
@@ -687,7 +710,7 @@ Wait until a CSS selector matches an element, a text string appears in the page'
 - `expression` (string): JavaScript to poll until its value is truthy, run like evaluate (e.g. `window.dataLayer.length > 3`).
 - `frame` (string): With `expression`: run it in the frame whose URL contains this (as evaluate's `frame`).
 - `ms` (integer): With no selector, text or expression: just wait this many milliseconds (at most 25000), for hosts without timers.
-- `selector` (string): CSS selector to wait for.
+- `selector` (string): CSS selector to wait for, or a take_snapshot line (`button "Continue"`) as for click.
 - `state` ("attached" | "visible" | "hidden"): With `selector`: `attached` (default) waits for a match, `visible` for one that shows, `hidden` until none shows (a spinner or dialog gone).
 - `text` (string): Text to wait for in document.body.innerText; case-sensitive substring match.
 - `timeout` (integer): Milliseconds to wait before failing.
