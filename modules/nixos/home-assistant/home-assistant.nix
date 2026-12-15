@@ -69,6 +69,18 @@
                   hash = "sha256-Q4W0TXNbEY+uxwnzFbg/AhuvsW1NCSEC9oGhlEt1Nqo=";
                 };
               })
+              (pkgs-hass.buildHomeAssistantComponent rec {
+                owner = "amosyuen";
+                domain = "tplink_deco";
+                version = "3.15.3";
+                src = pkgs.fetchFromGitHub {
+                  owner = "amosyuen";
+                  repo = "ha-tplink-deco";
+                  tag = "v${version}";
+                  hash = "sha256-MNRFolbMx7o1jwmA9q0//JWLyEqClDozLbBGXmSS9F0=";
+                };
+                dependencies = [ home-assistant-custom.python3Packages.pycryptodome ];
+              })
             ];
             customLovelaceModules = [ pkgs.home-assistant-custom-lovelace-modules.apexcharts-card ];
 
