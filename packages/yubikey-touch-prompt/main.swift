@@ -75,12 +75,18 @@ final class Prompt {
           ))
       }
       panel.orderFrontRegardless()
-      NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
+      NSAnimationContext.runAnimationGroup {
+        $0.duration = 0.15
+        panel.animator().alphaValue = 1
+      }
     }
     hide?.cancel()
     let work = DispatchWorkItem { [panel] in
       NSAnimationContext.runAnimationGroup(
-        { $0.duration = 0.2; panel.animator().alphaValue = 0 },
+        {
+          $0.duration = 0.2
+          panel.animator().alphaValue = 0
+        },
         completionHandler: { panel.orderOut(nil) })
     }
     hide = work

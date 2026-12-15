@@ -43,13 +43,12 @@ static bool find_window(CFStringRef owner_name, int layer, bool tall,
     CFNumberRef level = CFDictionaryGetValue(w, kCGWindowLayer);
     int l = 0;
     CGRect rect;
-    found = owner &&
-            CFStringCompare(owner, owner_name, 0) == kCFCompareEqualTo &&
-            (layer < 0 ||
-             (level && CFNumberGetValue(level, kCFNumberIntType, &l) &&
-              l == layer)) &&
-            bounds && CGRectMakeWithDictionaryRepresentation(bounds, &rect) &&
-            (rect.size.height > 60) == tall;
+    found =
+        owner && CFStringCompare(owner, owner_name, 0) == kCFCompareEqualTo &&
+        (layer < 0 || (level && CFNumberGetValue(level, kCFNumberIntType, &l) &&
+                       l == layer)) &&
+        bounds && CGRectMakeWithDictionaryRepresentation(bounds, &rect) &&
+        (rect.size.height > 60) == tall;
     if (found && frame)
       *frame = rect;
   }
@@ -127,7 +126,8 @@ static int cid;
 
 static void publish_hold(bool holding) {
   static int token = -1;
-  if (token == -1 && notify_register_check(HOLD_KEY, &token) != NOTIFY_STATUS_OK)
+  if (token == -1 &&
+      notify_register_check(HOLD_KEY, &token) != NOTIFY_STATUS_OK)
     return;
   uint64_t state = 0;
   // A later click's process may have taken over; only clear our own.
@@ -280,7 +280,8 @@ int main(int argc, char **argv) {
   override_fn set_override =
       sl ? (override_fn)dlsym(sl, "SLSSetMenuBarVisibilityOverrideOnDisplay")
          : NULL;
-  alpha_fn alpha = sl ? (alpha_fn)dlsym(sl, "SLSSetMenuBarInsetAndAlpha") : NULL;
+  alpha_fn alpha =
+      sl ? (alpha_fn)dlsym(sl, "SLSSetMenuBarInsetAndAlpha") : NULL;
   bool ok = main_cid && set_override && alpha;
   if (ok) {
     cid = main_cid();

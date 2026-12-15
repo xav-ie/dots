@@ -132,7 +132,7 @@ class Lazy:
         self.proc = proc
         self.init_done.clear()
         self.init_result = None
-        init_id = "lazy-init-%d" % self.starts
+        init_id = f"lazy-init-{self.starts}"
         threading.Thread(
             target=self._read, args=(proc, init_id), daemon=True
         ).start()

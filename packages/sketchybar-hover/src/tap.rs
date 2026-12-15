@@ -24,7 +24,7 @@
 //! sketchybarrc (sketchybar is trusted). Without it the tap falls back to
 //! listen-only and clicks still work, but reveal the native menu bar.
 
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{CStr, c_char, c_void};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -101,7 +101,8 @@ unsafe extern "C" {
     fn CFDictionaryGetValue(dict: *const c_void, key: *const c_void) -> *const c_void;
     fn CFStringGetCString(s: *const c_void, buf: *mut c_char, size: isize, enc: u32) -> bool;
     fn CFNumberGetValue(n: *const c_void, kind: isize, out: *mut c_void) -> bool;
-    fn CFStringCreateWithCString(alloc: *const c_void, s: *const c_char, enc: u32) -> *const c_void;
+    fn CFStringCreateWithCString(alloc: *const c_void, s: *const c_char, enc: u32)
+    -> *const c_void;
     fn CFNotificationCenterGetDistributedCenter() -> *const c_void;
     fn CFNotificationCenterPostNotification(
         center: *const c_void,
@@ -193,8 +194,7 @@ extern "C" fn tap_callback(
     event: *mut c_void,
     _user: *mut c_void,
 ) -> *mut c_void {
-    if kind == K_CG_EVENT_TAP_DISABLED_BY_TIMEOUT || kind == K_CG_EVENT_TAP_DISABLED_BY_USER_INPUT
-    {
+    if kind == K_CG_EVENT_TAP_DISABLED_BY_TIMEOUT || kind == K_CG_EVENT_TAP_DISABLED_BY_USER_INPUT {
         let tap = TAP.load(Ordering::Acquire);
         if !tap.is_null() {
             // SAFETY: `tap` is the live mach port created in `run_tap`.
@@ -223,11 +223,7 @@ extern "C" fn tap_callback(
     if let Some(tx) = EVENTS.get() {
         let _ = tx.send(ev);
     }
-    if swallow {
-        std::ptr::null_mut()
-    } else {
-        event
-    }
+    if swallow { std::ptr::null_mut() } else { event }
 }
 
 /// Create the tap (active if trusted, else listen-only) and run its run loop
@@ -259,7 +255,9 @@ fn run_tap() {
             tap = create(K_CG_EVENT_TAP_OPTION_LISTEN_ONLY);
         }
         if tap.is_null() {
-            eprintln!("sketchybar-hoverd: CGEventTapCreate failed; covered-bar hover/clicks disabled");
+            eprintln!(
+                "sketchybar-hoverd: CGEventTapCreate failed; covered-bar hover/clicks disabled"
+            );
             return;
         }
         TAP.store(tap, Ordering::Release);
@@ -282,8 +280,12 @@ fn cf_string(s: *const c_void) -> Option<String> {
     // SAFETY: `s` is a CFStringRef from a window-info dictionary; `buf` is
     // large enough for any process name and is NUL-terminated on success.
     unsafe {
-        if !CFStringGetCString(s, buf.as_mut_ptr(), buf.len() as isize, K_CF_STRING_ENCODING_UTF8)
-        {
+        if !CFStringGetCString(
+            s,
+            buf.as_mut_ptr(),
+            buf.len() as isize,
+            K_CF_STRING_ENCODING_UTF8,
+        ) {
             return None;
         }
         Some(CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned())
@@ -431,7 +433,11 @@ fn query_items() -> Vec<Item> {
     let names: Vec<String> = bar
         .get("items")
         .and_then(|i| i.as_array())
-        .map(|a| a.iter().filter_map(|n| n.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     names
         .iter()
@@ -562,7 +568,8 @@ impl Tracker {
                 self.set_hover(name, emit);
             }
             MouseEvent::Down(..) => {
-                self.pressed = hit(self.items(CLICK_GEOMETRY_MAX_AGE), x, y).map(|i| i.name.clone());
+                self.pressed =
+                    hit(self.items(CLICK_GEOMETRY_MAX_AGE), x, y).map(|i| i.name.clone());
                 self.pressed_in_bar = true;
             }
             MouseEvent::Up(..) => {
@@ -612,7 +619,10 @@ pub fn spawn(bar_bottom: f64, emit: Box<dyn Fn(HoverEvent) + Send>) {
     if EVENTS.set(tx).is_err() {
         return;
     }
-    SNAPSHOT.lock().unwrap_or_else(|e| e.into_inner()).bar_bottom = bar_bottom;
+    SNAPSHOT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .bar_bottom = bar_bottom;
     thread::Builder::new()
         .name("tap-tracker".into())
         .spawn(move || track(rx, bar_bottom, emit))

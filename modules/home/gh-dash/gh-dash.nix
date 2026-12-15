@@ -24,7 +24,8 @@ in
     {
       config = {
         xdg.configFile."gh-dash/config.yml".source =
-          config.lib.file.mkOutOfStoreSymlink osConfig.sops.templates."gh-dash/config.yml".path;
+          config.lib.file.mkOutOfStoreSymlink
+            osConfig.sops.templates."gh-dash/config.yml".path;
       };
     };
 }

@@ -129,7 +129,11 @@ fn is_hoverd(pid: i32) -> bool {
     Command::new("/bin/ps")
         .args(["-p", &pid.to_string(), "-o", "comm="])
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().ends_with("sketchybar-hoverd"))
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .ends_with("sketchybar-hoverd")
+        })
         .unwrap_or(false)
 }
 

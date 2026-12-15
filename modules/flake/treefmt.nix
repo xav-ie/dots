@@ -114,6 +114,7 @@
               # Exclude GLSL files - they have special comment syntax that clang-format mangles
               excludes = [ "*.glsl" ];
             };
+            d2.enable = true;
             deadnix.enable = true;
             # dockerfmt is broken on Darwin; Dockerfiles are excluded there below.
             dockerfmt.enable = pkgs.stdenv.hostPlatform.isLinux;
@@ -148,6 +149,7 @@
             rustfmt.enable = true;
             shfmt.enable = true;
             statix.enable = true;
+            stylua.enable = true;
             swift-format.enable = true;
           };
           settings = {
@@ -170,6 +172,7 @@
               "*.conf"
               "*.nuon" # data/config format, no formatter
               "*.patch"
+              "*.plist" # no standard formatter
               "*.scpt" # no standard formatter for AppleScript
               "*.svg" # no standard formatter
               ".git-blame-ignore-revs"

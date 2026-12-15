@@ -70,24 +70,29 @@ function listenToDetector() {
     }
     const input = connection.get_input_stream();
     const readEvent = () =>
-      input.read_bytes_async(5, GLib.PRIORITY_DEFAULT, null, (_stream, readResult) => {
-        let bytes: GLib.Bytes | null = null;
-        try {
-          bytes = input.read_bytes_finish(readResult);
-        } catch {
-          bytes = null;
-        }
-        if (bytes === null || bytes.get_size() === 0) {
-          connection.close(null);
-          reconnectLater();
-          return;
-        }
-        const event = new TextDecoder().decode(bytes.toArray());
-        if (event.endsWith("_1")) touch = true;
-        else if (event.endsWith("_0")) touch = false;
-        render();
-        readEvent();
-      });
+      input.read_bytes_async(
+        5,
+        GLib.PRIORITY_DEFAULT,
+        null,
+        (_stream, readResult) => {
+          let bytes: GLib.Bytes | null = null;
+          try {
+            bytes = input.read_bytes_finish(readResult);
+          } catch {
+            bytes = null;
+          }
+          if (bytes === null || bytes.get_size() === 0) {
+            connection.close(null);
+            reconnectLater();
+            return;
+          }
+          const event = new TextDecoder().decode(bytes.toArray());
+          if (event.endsWith("_1")) touch = true;
+          else if (event.endsWith("_0")) touch = false;
+          render();
+          readEvent();
+        },
+      );
     readEvent();
   });
 }

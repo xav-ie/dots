@@ -39,8 +39,16 @@ export default function Popup(onDismiss: () => void) {
       visible={false}
     >
       <box class="panel" spacing={16}>
-        <image $={(ref) => (icon = ref)} pixelSize={32} valign={Gtk.Align.CENTER} />
-        <box orientation={Gtk.Orientation.VERTICAL} valign={Gtk.Align.CENTER} spacing={2}>
+        <image
+          $={(ref) => (icon = ref)}
+          pixelSize={32}
+          valign={Gtk.Align.CENTER}
+        />
+        <box
+          orientation={Gtk.Orientation.VERTICAL}
+          valign={Gtk.Align.CENTER}
+          spacing={2}
+        >
           <label $={(ref) => (title = ref)} class="title" xalign={0} />
           <label $={(ref) => (detail = ref)} class="detail" xalign={0} />
         </box>

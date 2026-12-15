@@ -51,9 +51,9 @@
             "${ghostty-dir}/shaders/watersubtle.glsl" =
               if pkgs.stdenv.hostPlatform.isLinux then
                 {
-                  text =
-                    builtins.replaceStrings [ "caustic_opacity = 0.075;" ] [ "caustic_opacity = 0.015;" ]
-                      (builtins.readFile ./shaders/watersubtle.glsl);
+                  text = builtins.replaceStrings [ "caustic_opacity = 0.075;" ] [ "caustic_opacity = 0.015;" ] (
+                    builtins.readFile ./shaders/watersubtle.glsl
+                  );
                 }
               else
                 {

@@ -3,7 +3,6 @@
 # Most of this file you can edit by hand, but it is recommended to stop the daemon when doing so.
 # -------------------------------
 
-
 # Unique ID Device List
 # -------------------------------
 # This is a simple UID and device name key-value pair, that is automatically generated at startup
@@ -21,7 +20,6 @@ f42333b13a2853dfb8e516c576470622e74a4659bfffe7ca229f68733beae979 = "acpitz"
 19e098e312e1b1b39163a343ea22b6ea17f18ec1a803ffe0ce44f5bacd6076ee = "Custom Sensors"
 7bfee7e15e0af819a1c74ac2f088d69197bdae5f361d2af4da2960c931be3cc7 = "nct6687"
 
-
 # Legacy690 Option for devices
 # -------------------------------
 # There are 2 Asetek 690LC liquid coolers that have the same device ID.
@@ -32,7 +30,6 @@ f42333b13a2853dfb8e516c576470622e74a4659bfffe7ca229f68733beae979 = "acpitz"
 # Example:
 # 21091c4fb341ceab6236e8c9e905ccc263a4ac08134b036ed415925ba4c1645d = true
 [legacy690]
-
 
 # Device Settings
 # -------------------------------
@@ -46,11 +43,9 @@ f42333b13a2853dfb8e516c576470622e74a4659bfffe7ca229f68733beae979 = "acpitz"
 # logo = { lighting = { mode = "fixed", colors = [[0, 255, 255]] } }
 # ring = { lighting = { mode = "spectrum-wave", backward = true, colors = [] } }
 [device-settings]
-
 [device-settings.7bfee7e15e0af819a1c74ac2f088d69197bdae5f361d2af4da2960c931be3cc7]
 fan2 = { profile_uid = "3456db89-f516-4628-bab1-6abc41626490" }
 fan3 = { profile_uid = "3456db89-f516-4628-bab1-6abc41626490" }
-
 
 # A list of profiles to be used with each device's settings
 # -------------------------------
@@ -75,14 +70,12 @@ uid = "0"
 name = "Default Function"
 f_type = "Identity"
 
-
 # Cooler Control Settings
 # -------------------------------
 # This is where CoolerControl specifc general and specifc device settings are set. These device
 # settings differ from the above Device Settings, in that they are applied to CoolerControl,
 # and not on the devices themselves. For ex. settings such as disabling/enabling a particular device.
 [settings]
-
 # whether to apply the saved device settings on daemon startup
 apply_on_boot = true
 
