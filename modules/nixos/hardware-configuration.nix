@@ -140,7 +140,7 @@
 
       zramSwap = {
         enable = true;
-        memoryPercent = 50;
+        memoryPercent = 100;
       };
 
       # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
