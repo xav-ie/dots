@@ -7,7 +7,8 @@ propagates through the shared anyio TaskGroup and crashes the whole proxy
 container — every source then reports 0 tools. See the `just slack-tokens`
 recipe for that exact case.
 
-This shim wraps a backend command: `mcp-resilient [--lazy] <cmd> [args...]`.
+This shim wraps a backend command:
+`mcp-resilient [--env-prefix P] [--lazy] <cmd> [args...]`.
 It runs the real server with inherited stdio (fully transparent while healthy).
 If the real server fails to start / exits non-zero, we degrade to a minimal
 MCP stdio server that advertises no tools instead of leaving a dead pipe — so
@@ -26,12 +27,15 @@ each backend once at startup, so an idle server costs only this shim.
 """
 
 import json
+import os
 import subprocess
 import sys
 import threading
 import time
 
 IDLE_S = 600
+# Must match envPrefix in mcp-proxy.nix.
+ENV_PREFIX_ROOT = "MCPENV_"
 INIT_TIMEOUT_S = 120
 
 # MCP stdio transport is newline-delimited JSON-RPC (one message per line).
@@ -248,8 +252,29 @@ class Lazy:
             self._send(self.proc, msg)
 
 
+def _scope_env(prefix):
+    """Give this server its own values for names other servers also set.
+
+    All servers share one container env, so two servers setting the same
+    name (two Slack workspaces) would clash. mcp-proxy.nix also writes each
+    server's vars as <prefix><NAME>; copy ours over the shared names and
+    drop every server's prefixed copies from what the backend sees.
+    """
+    own = {
+        k[len(prefix):]: v
+        for k, v in os.environ.items()
+        if k.startswith(prefix)
+    }
+    for k in [k for k in os.environ if k.startswith(ENV_PREFIX_ROOT)]:
+        del os.environ[k]
+    os.environ.update(own)
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--env-prefix"] and len(args) > 1:
+        _scope_env(args[1])
+        args = args[2:]
     lazy = args[:1] == ["--lazy"]
     if lazy:
         args = args[1:]

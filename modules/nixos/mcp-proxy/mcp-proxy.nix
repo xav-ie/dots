@@ -75,6 +75,13 @@
       allExtraHosts = serverValues |> lib.concatMap (s: s.extraHosts) |> lib.unique;
       allSecretEnvVars = serverValues |> lib.foldl (a: s: a // s.secretEnvVars) { };
       allEnvVars = serverValues |> lib.foldl (a: s: a // s.envVars) { };
+
+      # The merges above let the last server win when two set the same name
+      # (both Slack servers set SLACK_MCP_XOXC_TOKEN). Each server's own vars
+      # are also written as MCPENV_<SERVER>__<NAME>, and mcp-resilient
+      # --env-prefix puts that server's values back under the plain names.
+      # MCPENV_ must match ENV_PREFIX_ROOT in mcp-resilient.py.
+      envPrefix = name: "MCPENV_${lib.toUpper (lib.replaceStrings [ "-" "." ] [ "_" "_" ] name)}__";
       allVolumes = serverValues |> lib.concatMap (s: s.volumes) |> lib.unique;
 
       combinedCACert = pkgs.runCommand "combined-ca-certs" { } ''
@@ -90,9 +97,15 @@
             |> lib.mapAttrs (
               # Front every backend with the resilience shim so a single crashing
               # server degrades to empty instead of taking the whole proxy down.
-              _: s: {
+              name: s: {
                 command = "${mcp-resilient}/bin/mcp-resilient";
-                args = lib.optional s.lazy "--lazy" ++ [ s.command ] ++ s.args;
+                args = [
+                  "--env-prefix"
+                  (envPrefix name)
+                ]
+                ++ lib.optional s.lazy "--lazy"
+                ++ [ s.command ]
+                ++ s.args;
               }
             );
         }
@@ -151,8 +164,18 @@
             allSecretEnvVars
             |> lib.mapAttrsToList (name: sopsPath: "${name}=${config.sops.placeholder.${sopsPath}}");
           plainLines = allEnvVars |> lib.mapAttrsToList (name: value: "${name}=${value}");
+          scopedLines =
+            allServers
+            |> lib.concatMapAttrs (
+              server: s:
+              lib.mapAttrs' (
+                name: sopsPath: lib.nameValuePair "${envPrefix server}${name}" config.sops.placeholder.${sopsPath}
+              ) s.secretEnvVars
+              // lib.mapAttrs' (name: value: lib.nameValuePair "${envPrefix server}${name}" value) s.envVars
+            )
+            |> lib.mapAttrsToList (name: value: "${name}=${value}");
         in
-        (secretLines ++ plainLines) |> lib.concatStringsSep "\n";
+        (secretLines ++ plainLines ++ scopedLines) |> lib.concatStringsSep "\n";
     in
     {
       options.services.mcp-proxy = {
