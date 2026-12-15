@@ -235,7 +235,7 @@ test-pip:
 # laptop's is fine — and paste them here. Prompted rather than taken as arguments
 
 # so the tokens stay out of shell history. Run `just` after.
-# `name` is the server: `slack` (posts allowed) or `slack-b` (read only).
+# `name` is the server: `slack` or `slack-b`, one per Slack workspace.
 slack-tokens name="slack":
     #!/usr/bin/env nu
     let name = "{{name}}"
@@ -257,9 +257,12 @@ slack-tokens name="slack":
     let raw = (input "  paste xoxd: " | str trim)
     print ""
 
-    # DevTools shows the cookie percent-encoded; the token itself never contains
-    # a literal `%`, so its presence is what distinguishes the two forms.
-    let xoxd = if ($raw | str contains "%") { $raw | url decode } else { $raw }
+    # Slack only accepts the cookie percent-encoded (`%2F`, `%2B`, `%3D`).
+    # DevTools shows it decoded when "Show URL-decoded" is ticked; the token
+    # never contains a literal `%`, so a value without one is the decoded form.
+    let xoxd = if ($raw | str contains "%") { $raw } else {
+      $raw | str replace -a "/" "%2F" | str replace -a "+" "%2B" | str replace -a "=" "%3D"
+    }
 
     if not ($xoxc | str starts-with "xoxc-") {
       error make { msg: $"that is not an xoxc- token \(got '($xoxc | str substring 0..8)'\)" }
