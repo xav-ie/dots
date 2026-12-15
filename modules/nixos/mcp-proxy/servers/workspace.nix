@@ -1,8 +1,14 @@
 {
   flake.modules.nixos.praesidium =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       inherit (pkgs.pkgs-mine) workspace-mcp;
+      rg = config.services.refguard-proxy.client;
       # One Google account per workspace-mcp instance, each with its own token
       # store at /var/lib/workspace-<account>.
       accounts = [
@@ -22,7 +28,14 @@
             name = "workspace-${account}";
             # envVars are container-wide (merged across servers), so the
             # per-account state dir is set in a wrapper instead.
+            # Google API calls go through the refguard proxy (refguard-proxy.nix), which
+            # checks mail, doc edits, invites and Chat messages against who they reach.
+            # Node only honors HTTPS_PROXY with NODE_USE_ENV_PROXY, and trusts the
+            # proxy's CA through NODE_EXTRA_CA_CERTS.
             launcher = pkgs.writeShellScriptBin name ''
+              export HTTPS_PROXY="${rg.proxyUrl}"
+              export NODE_USE_ENV_PROXY=1
+              export NODE_EXTRA_CA_CERTS="${rg.ca}"
               WORKSPACE_MCP_STATE_DIR=${stateDir account} exec ${workspace-mcp}/bin/workspace-mcp "$@"
             '';
           in
@@ -34,7 +47,8 @@
               pkgs.dockerTools.fakeNss
               launcher
             ];
-            volumes = [ "${hostDir account}:${stateDir account}" ];
+            volumes = [ "${hostDir account}:${stateDir account}" ] ++ rg.volumes;
+            inherit (rg) extraHosts;
             # The token store is salted with hostname + username, so it can only be
             # read back by the same identity that wrote it. Log in from inside this
             # container, not the host:

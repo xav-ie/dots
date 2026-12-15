@@ -1,5 +1,5 @@
-# refguard proxy: an egress proxy that checks what MCP servers write to GitHub, Slack
-# and Jira before it leaves. The checker is a checkout at ~/Projects/refguard; its
+# refguard proxy: an egress proxy that checks what MCP servers write to GitHub, Slack,
+# Jira and Google before it leaves. The checker is a checkout at ~/Projects/refguard; its
 # policy, which names what it guards, is per machine in ~/.config/refguard.
 #
 # Servers opt in by routing through `client.proxyUrl` (HTTPS_PROXY or the server's own
@@ -30,6 +30,18 @@
           bundle = "/etc/refguard/bundle.pem";
           extraHosts = [ "refguard-proxy:host-gateway" ];
           volumes = [ "${stateDir}/public:/etc/refguard:ro" ];
+        };
+      };
+
+      # The same for programs on this host: modules/home/refguard.nix wraps gh with it and
+      # sends Claude Code's Bash commands through it.
+      options.services.refguard-proxy.host = lib.mkOption {
+        readOnly = true;
+        description = "What a program on this host needs to send its traffic through refguard";
+        default = {
+          proxyUrl = "http://127.0.0.1:${toString port}";
+          ca = "${stateDir}/public/ca.pem";
+          bundle = "${stateDir}/public/bundle.pem";
         };
       };
 
