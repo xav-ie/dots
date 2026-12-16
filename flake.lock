@@ -2044,6 +2044,22 @@
         "url": "ssh://git@github.com/xav-ie/rcsd-web.git"
       }
     },
+    "refguard-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797360048,
+        "narHash": "sha256-T6Dc5VWORvNsi5MlppNXs47KLyifFwMhIo3NFxsn3Gg=",
+        "ref": "refs/heads/main",
+        "rev": "783665a5009c0c5f7d942a821a80e13e1e28519f",
+        "revCount": 12,
+        "type": "git",
+        "url": "ssh://git@github.com/xav-ie/refguard.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/xav-ie/refguard.git"
+      }
+    },
     "rex": {
       "inputs": {
         "nixpkgs": [
@@ -2138,6 +2154,7 @@
         "quadlet-nix": "quadlet-nix",
         "rcsd-src": "rcsd-src",
         "rcsd-web-src": "rcsd-web-src",
+        "refguard-src": "refguard-src",
         "rex": "rex",
         "rust-analyzer-src": "rust-analyzer-src",
         "rust-overlay": "rust-overlay",

@@ -220,6 +220,10 @@
     # rcsd's web client.
     rcsd-web-src.url = "git+ssh://git@github.com/xav-ie/rcsd-web.git";
     rcsd-web-src.flake = false;
+    # refguard, the reference leak checker (modules/home/refguard.nix and the
+    # mcp-proxy's refguard-proxy). Private; fetched over ssh.
+    refguard-src.url = "git+ssh://git@github.com/xav-ie/refguard.git";
+    refguard-src.flake = false;
 
     # no way around this :/
     alacritty-theme.inputs.flake-parts.follows = "flake-parts";

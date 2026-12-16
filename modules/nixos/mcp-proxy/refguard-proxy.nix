@@ -1,11 +1,11 @@
 # refguard proxy: an egress proxy that checks what MCP servers write to GitHub, Slack,
-# Jira and Google before it leaves. The checker is a checkout at ~/Projects/refguard; its
-# policy, which names what it guards, is per machine in ~/.config/refguard.
+# Jira and Google before it leaves. The checker is the pinned refguard-src flake input;
+# its policy, which names what it guards, is per machine in ~/.config/refguard.
 #
 # Servers opt in by routing through `client.proxyUrl` (HTTPS_PROXY or the server's own
-# proxy setting) and trusting `client.bundle`; see servers/github.nix. If the checkout
-# is missing the service fails, and the opted in servers fail with it instead of
-# writing unchecked.
+# proxy setting) and trusting `client.bundle`; see servers/github.nix. If the service
+# fails, the opted in servers fail with it instead of writing unchecked.
+{ inputs, ... }:
 {
   flake.modules.nixos.praesidium =
     {
@@ -61,7 +61,7 @@
             StateDirectoryMode = "0755";
             # The CA key and leaf keys stay private; only public/ is mounted into the container.
             UMask = "0077";
-            ExecStart = "${pkgs.nodejs}/bin/node /home/${user}/Projects/refguard/bin/refguard.ts proxy --state ${stateDir} --listen 0.0.0.0:${toString port}";
+            ExecStart = "${pkgs.nodejs}/bin/node ${inputs.refguard-src}/bin/refguard.ts proxy --state ${stateDir} --listen 0.0.0.0:${toString port}";
             Restart = "on-failure";
             RestartSec = 5;
           };

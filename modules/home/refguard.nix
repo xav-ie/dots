@@ -1,7 +1,8 @@
 # refguard: blocks repo, client and ambiguous references (bare #N, bare SHAs)
-# from reaching readers who should not see them. The checker is a checkout at
-# ~/Projects/refguard; its policy, which names what it guards, is per machine in
-# ~/.config/refguard. Nothing here names it.
+# from reaching readers who should not see them. The checker is the pinned
+# refguard-src flake input (bump it with `nix flake update refguard-src`); set
+# REFGUARD_HOME to a checkout to try local changes. Its policy, which names what
+# it guards, is per machine in ~/.config/refguard. Nothing here names it.
 #
 # Wires the same checker into:
 #   * git, through config based hooks (hook.<name>.event), which run beside a
@@ -16,9 +17,7 @@
 #     HTTPS_PROXY and the proxy's CA into $CLAUDE_ENV_FILE, so curl, scripts and
 #     any token an agent finds reach GitHub, Slack, Jira and Google only through the
 #     proxy. Other hosts pass through it untouched; Claude's own connection is direct.
-#
-# Fails open with a warning while the checkout is missing, so a fresh machine
-# (or a new job) can still commit.
+{ inputs, ... }:
 {
   flake.modules.homeManager.common =
     {
@@ -30,11 +29,7 @@
     let
       proxy = osConfig.services.refguard-proxy.host or null;
       refguard = pkgs.writeShellScriptBin "refguard" ''
-        src="''${REFGUARD_HOME:-$HOME/Projects/refguard}/bin/refguard.ts"
-        if [ ! -f "$src" ]; then
-          echo "refguard: $src missing, reference check skipped" >&2
-          exit 0
-        fi
+        src="''${REFGUARD_HOME:-${inputs.refguard-src}}/bin/refguard.ts"
         export REFGUARD_INTERNAL_CONTEXT="''${REFGUARD_INTERNAL_CONTEXT:-$HOME/Work/.internal/CLAUDE.md}"
         ${lib.optionalString (proxy != null) ''
           export REFGUARD_SHELL_PROXY=${proxy.proxyUrl}
