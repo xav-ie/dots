@@ -2047,11 +2047,11 @@
     "refguard-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797360048,
-        "narHash": "sha256-T6Dc5VWORvNsi5MlppNXs47KLyifFwMhIo3NFxsn3Gg=",
+        "lastModified": 1797450326,
+        "narHash": "sha256-UTGZIdSxmA9H6DLwRdpEOYhSRqOiqasjFUUsjbOKAgk=",
         "ref": "refs/heads/main",
-        "rev": "783665a5009c0c5f7d942a821a80e13e1e28519f",
-        "revCount": 12,
+        "rev": "afb7f95e09211f473a341878bc2a5a2614c14853",
+        "revCount": 15,
         "type": "git",
         "url": "ssh://git@github.com/xav-ie/refguard.git"
       },
