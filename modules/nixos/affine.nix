@@ -25,6 +25,20 @@
 #     oidc_client_id:     <client id>
 #     oidc_client_secret: <client secret>
 #     oidc_issuer:        https://<team>.cloudflareaccess.com/cdn-cgi/access/sso/oidc/<client id>
+#
+# Backup: nightly restic to an R2 bucket. It takes a pg_dump of the database
+# (the raw postgres dir is never consistent mid-write) plus storage/ (blobs)
+# and config/ (the signing key; without it every session and link breaks),
+# encrypted by restic. Its secrets, under affine/backup in the same file:
+#     repository:        s3:https://<account id>.r2.cloudflarestorage.com/<bucket>
+#     access_key_id:     <R2 API token access key id>
+#     secret_access_key: <R2 API token secret access key>
+#     password:          <restic repository password; also in the password manager>
+#
+# Restore: stop affine.service, `sudo restic-affine restore latest --target /`
+# puts storage/, config/ and the dump back under /var/lib/affine, then
+#   sudo podman exec -i affine-postgres pg_restore -U affine -d affine --clean --if-exists < /var/lib/affine/backup/affine.dump
+# and start affine.service.
 {
   flake.modules.nixos.praesidium =
     {
@@ -87,6 +101,10 @@
       services.local-networking.subdomains = [ subdomain ];
 
       sops.secrets = {
+        "affine/backup/access_key_id" = { };
+        "affine/backup/password" = { };
+        "affine/backup/repository" = { };
+        "affine/backup/secret_access_key" = { };
         "affine/oidc_client_id" = { };
         "affine/oidc_client_secret" = { };
         "affine/oidc_issuer" = { };
@@ -115,8 +133,44 @@
         restartUnits = [ "affine.service" ];
       };
 
+      sops.templates."affine-backup.env".content = ''
+        AWS_ACCESS_KEY_ID=${placeholder."affine/backup/access_key_id"}
+        AWS_SECRET_ACCESS_KEY=${placeholder."affine/backup/secret_access_key"}
+      '';
+
+      services.restic.backups.${subdomain} = {
+        environmentFile = config.sops.templates."affine-backup.env".path;
+        initialize = true;
+        passwordFile = config.sops.secrets."affine/backup/password".path;
+        paths = [
+          "${dataDir}/backup"
+          "${dataDir}/config"
+          "${dataDir}/storage"
+        ];
+        pruneOpts = [
+          "--keep-daily 7"
+          "--keep-weekly 5"
+          "--keep-monthly 12"
+        ];
+        repositoryFile = config.sops.secrets."affine/backup/repository".path;
+        timerConfig = {
+          OnCalendar = "04:00";
+          Persistent = true;
+          RandomizedDelaySec = "30m";
+        };
+        # Written whole, then renamed, so a failed dump never replaces the
+        # last good one.
+        backupPrepareCommand = ''
+          set -euo pipefail
+          ${lib.getExe config.virtualisation.podman.package} exec affine-postgres \
+            pg_dump -U affine -Fc affine > ${dataDir}/backup/affine.dump.tmp
+          mv -f ${dataDir}/backup/affine.dump.tmp ${dataDir}/backup/affine.dump
+        '';
+      };
+
       systemd.tmpfiles.rules = [
         "d ${dataDir} 0755 root root -"
+        "d ${dataDir}/backup 0700 root root -"
         "d ${dataDir}/config 0700 root root -"
         # uid/gid 999 is postgres in pgvector/pgvector (Debian) and redis in
         # the official redis image.
