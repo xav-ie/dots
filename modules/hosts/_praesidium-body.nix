@@ -40,11 +40,6 @@ in
     # seat / inbound HTTP to allowlisted hosts), drop to hardware minimum when
     # all quiet. See modules/nixos/power-save/.
     services.power-save.enable = true;
-
-    # Local Prometheus + Grafana for cursortab/Mercury usage metrics. Exports
-    # the OTEL_* env that switches the (forked) cursortab daemon's telemetry on.
-    # See modules/nixos/cursortab-observability/.
-    services.cursortab-observability.enable = true;
     services.rcsd.enable = true;
 
     # CUDA is NOT enabled host-wide. `cudaSupport` is a global rebuild switch:

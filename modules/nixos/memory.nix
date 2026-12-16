@@ -32,8 +32,8 @@
     #
     # The cap alone is not enough, and both extra settings here are load-bearing:
     #
-    # MemoryMax has to leave room for everything else. llama-server, the
-    # grafana/loki/prometheus trio, home-assistant and the desktop
+    # MemoryMax has to leave room for everything else. llama-server,
+    # home-assistant and the desktop
     # together want well over half of this host's 32GB, so a build tree allowed
     # to grow into the high teens drains the *global* pool while still sitting
     # inside its own cgroup — the kernel then declares a CONSTRAINT_NONE OOM
