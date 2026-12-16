@@ -76,11 +76,15 @@
 
                 # Secrets decrypted by sops-nix at activation (see lib/common/sops.nix).
                 # `set -a` exports every assignment so child processes inherit them.
-                if [ -r /run/secrets/shell-env ]; then
-                  set -a
-                  source /run/secrets/shell-env
-                  set +a
-                fi
+                # ai-broker-env is root-only on Linux, so -r skips it there.
+                for env_file in /run/secrets/shell-env /run/secrets/ai-broker-env; do
+                  if [ -r "$env_file" ]; then
+                    set -a
+                    source "$env_file"
+                    set +a
+                  fi
+                done
+                unset env_file
 
                 download_nixpkgs_cache_index () {
                   filename="index-$(uname -m | sed 's/^arm64$/aarch64/')-$(uname | tr A-Z a-z)"

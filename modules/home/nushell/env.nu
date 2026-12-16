@@ -145,3 +145,7 @@ def "from env" []: string -> record {
 try {
   open --raw /run/secrets/shell-env | from env | load-env
 }
+# Root-only on Linux (ai-broker holds it), so this fails quietly there.
+try {
+  open --raw /run/secrets/ai-broker-env | from env | load-env
+}
