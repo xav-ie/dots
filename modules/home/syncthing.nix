@@ -61,6 +61,14 @@
             devices = [ peer ];
             inherit versioning;
           };
+
+          # refguard's policy names clients, so it stays out of this repo; edits
+          # on either machine reach the other.
+          folders."${home}/.config/refguard" = {
+            id = "refguard";
+            devices = [ peer ];
+            inherit versioning;
+          };
         };
       };
 
@@ -69,6 +77,13 @@
       # from sessions outside $HOME (/tmp etc.) and mean nothing on the peer.
       home.file.".claude/projects/.stignore".text = ''
         /-*
+      '';
+
+      # Only the policy itself: policy.derived.json is rebuilt on each machine
+      # (refguard derive), and dated backups stay local.
+      home.file.".config/refguard/.stignore".text = ''
+        !/policy.json
+        *
       '';
     };
 }
