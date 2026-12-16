@@ -504,6 +504,19 @@ in
               app="^Firefox$" title="^(Firefox -.*|Extension:.*|.*Bitwarden)$" \
               manage=off sticky=on sub-layer=above grid=5:4:3:1:1:3
 
+            # Chrome's Bitwarden popup gets the same spot; its title is
+            # "Bitwarden - <profile>", while normal windows carry
+            # "- Google Chrome -" and so never match
+            yabai -m rule --add \
+              app="^Google Chrome$" title="^Bitwarden( - [^-]*)?$" \
+              manage=off sticky=on sub-layer=above grid=5:4:3:1:1:3
+            # Chrome restores its saved popup size after creation, undoing the
+            # grid; re-grid on every resize (an unchanged frame emits no
+            # further resize, so this doesn't loop)
+            yabai -m signal --add event=window_resized \
+              app="^Google Chrome$" title="^Bitwarden( - [^-]*)?$" \
+              action='${pkgs.yabai}/bin/yabai -m window $YABAI_WINDOW_ID --grid 5:4:3:1:1:3'
+
             # Center the Firefox profile launcher (more specific than above)
             yabai -m rule --add \
               app="^Firefox$" title="^Firefox - Choose a profile$" \
