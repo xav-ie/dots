@@ -172,6 +172,8 @@ rec {
   pi-executor = pkgs.callPackage ./pi-executor { };
   pi-readcache = pkgs.callPackage ./pi-readcache { };
   pi-show-diffs = pkgs.callPackage ./pi-show-diffs { };
+  # Run as a service by modules/nixos/edit-broker.nix and modules/darwin/edit-broker.nix.
+  edit-broker = pkgs.callPackage ./edit-broker { src = edit-broker-src; };
 
 }
 // (optionalAttrs isDarwin rec {
@@ -263,6 +265,4 @@ rec {
   };
   snippet-mcp = pkgs.callPackage ./snippet-mcp { };
   vibe-kanban = pkgs.callPackage ./vibe-kanban { };
-  # linux-only: the systemd service modules/nixos/edit-broker.nix runs it.
-  edit-broker = pkgs.callPackage ./edit-broker { src = edit-broker-src; };
 })

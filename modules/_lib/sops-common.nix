@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   config = {
     environment = {
@@ -156,11 +161,13 @@
           };
 
       # Upstream account credentials (dotenv) for the private edit-broker
-      # service (modules/nixos/edit-broker.nix). Linux only, root 0400: the
-      # service's EnvironmentFile, never in the user's shells. Refresh with
+      # service (modules/{nixos,darwin}/edit-broker.nix). Root 0400: only the
+      # service's start reads it, never the user's shells. Refresh with
       # `just edit-broker-signin`.
-      secrets."edit-broker-env" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      secrets."edit-broker-env" = {
         mode = "0400";
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         restartUnits = [ "edit-broker.service" ];
       };
 

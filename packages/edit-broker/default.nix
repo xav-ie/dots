@@ -26,7 +26,7 @@ rustPlatform.buildRustPackage {
     description = "Private edit-prediction broker for cursortab";
     homepage = "https://github.com/xav-ie/edit-broker";
     maintainers = [ ];
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
     mainProgram = "edit-broker";
   };
 }
