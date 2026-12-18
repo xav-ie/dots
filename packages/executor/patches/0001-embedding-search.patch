@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Xavier Ruiz <github@xav.ie>
 Date: Thu, 15 Oct 2026 19:27:47 -0400
-Subject: [PATCH 1/6] Rank tool search by similarity vectors kept in the
- database when EXECUTOR_EMBED_URL is set
+Subject: [PATCH] Rank tool search by similarity vectors kept in the database
+ when EXECUTOR_EMBED_URL is set
 
 The local server passes an OpenAI compatible /v1/embeddings endpoint to the SDK.
 Tool search then keeps two tables of its own, created when they are first needed
@@ -34,9 +34,9 @@ fails, search runs the BM25 statement unchanged.
  packages/sdk/src/contracts/executor.ts        |  12 ++
  packages/sdk/src/implementation/create.ts     |  11 +-
  .../implementation/tool-search-embeddings.ts  | 204 ++++++++++++++++++
- .../src/implementation/tool-search-store.ts   | 164 +++++++++++++-
- .../sdk/src/implementation/tool-search.ts     | 104 ++++++++-
- 7 files changed, 559 insertions(+), 59 deletions(-)
+ .../src/implementation/tool-search-store.ts   | 166 +++++++++++++-
+ .../sdk/src/implementation/tool-search.ts     | 108 +++++++++-
+ 7 files changed, 565 insertions(+), 59 deletions(-)
  create mode 100644 packages/sdk/src/implementation/tool-search-embeddings.ts
 
 diff --git a/apps/local/server/README.md b/apps/local/server/README.md
@@ -456,7 +456,7 @@ index 000000000..dc8535af1
 +};
 +export type ToolSearchEmbeddings = ReturnType<typeof makeToolSearchEmbeddings>;
 diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
-index e1985508f..c160eabdf 100644
+index e1985508f..503d5a814 100644
 --- a/packages/sdk/src/implementation/tool-search-store.ts
 +++ b/packages/sdk/src/implementation/tool-search-store.ts
 @@ -54,6 +54,17 @@ const KeptOf = Schema.Struct({
@@ -486,7 +486,7 @@ index e1985508f..c160eabdf 100644
  
  export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
    const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-@@ -293,11 +306,115 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -293,11 +306,116 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
          );
          yield* supersede(row, now);
        }).pipe(sql.withTransaction, failed),
@@ -597,12 +597,13 @@ index e1985508f..c160eabdf 100644
 +            readonly model: string;
 +            readonly vector: ReadonlyArray<number>;
 +            readonly keywordWeight: number;
++            readonly recipeVersion: string;
 +          }
 +        | undefined;
      }) =>
        Effect.gen(function* () {
          if (input.targets.length === 0)
-@@ -339,6 +456,48 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -339,6 +457,49 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                        + ${BM25.b}::float8 * hits.length / stats.avgdl)))::float8 as score
                  from hits join df using (term) cross join stats
                  group by hits.ordinal, hits.id, hits.name, hits.signature)`;
@@ -619,7 +620,8 @@ index e1985508f..c160eabdf 100644
 +              from scope
 +              join executor_tool_search s on s.id = scope.id
 +              join executor_tool_search_texts x
-+                on x.id = s.id and x.source = sha256(convert_to(s.tool::text, 'UTF8'))),
++                on x.id = s.id
++                and x.source = sha256(convert_to(s.tool::text || ${similar.recipeVersion}::text, 'UTF8'))),
 +            cosines as materialized (
 +              select v.digest,
 +                (select sum(a * b) from unnest(v.embedding, q.vector) as x(a, b))::float8 as score
@@ -651,7 +653,7 @@ index e1985508f..c160eabdf 100644
          const [page] =
            yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
            present as (
-@@ -352,10 +511,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -352,10 +513,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
              join executor_tool_search s on s.listing = t.listing
              where ${permitted}),
            ${scored},
@@ -664,7 +666,7 @@ index e1985508f..c160eabdf 100644
              select (array_agg(scope.id order by scope.ordinal, scope.id))[1] as id,
                min(scope.ordinal) as target, best.name, best.score,
 diff --git a/packages/sdk/src/implementation/tool-search.ts b/packages/sdk/src/implementation/tool-search.ts
-index 7ba9bde7c..cf3a45b3f 100644
+index 7ba9bde7c..15038f5a0 100644
 --- a/packages/sdk/src/implementation/tool-search.ts
 +++ b/packages/sdk/src/implementation/tool-search.ts
 @@ -1,4 +1,4 @@
@@ -803,7 +805,7 @@ index 7ba9bde7c..cf3a45b3f 100644
      }).pipe(
        Effect.withSpan("sdk.tools.search.write", {
          attributes: { "executor.app.id": head.app, "executor.tools": listing.items.length },
-@@ -227,11 +307,23 @@ export const makeToolSearch = (options: {
+@@ -227,11 +307,27 @@ export const makeToolSearch = (options: {
                }),
              ),
          );
@@ -822,7 +824,11 @@ index 7ba9bde7c..cf3a45b3f 100644
            limit: input.limit,
 +          similar: Option.match(query, {
 +            onNone: () => undefined,
-+            onSome: (found) => ({ ...found, keywordWeight: embeddings?.keywordWeight ?? 1 }),
++            onSome: (found) => ({
++              ...found,
++              keywordWeight: embeddings?.keywordWeight ?? 1,
++              recipeVersion: RECIPE_VERSION,
++            }),
 +          }),
          });
          const definitions = new Map(
