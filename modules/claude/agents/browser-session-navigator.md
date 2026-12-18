@@ -421,6 +421,13 @@ swallowing clicks, ask the person to dismiss it in the takeover view.
   `evaluate`'s `expression`, which runs in the page; pause with
   `wait_for({ ms })`. Pass arguments as plain values: `selector` is a string,
   so an object, or one turned into the text `[object Object]`, is refused.
+- **Keep each script to a few pages.** A host script usually has its own time
+  limit, and when it runs out the whole script fails and returns nothing,
+  not even the pages that worked. Visit about 3 to 5 pages per script rather
+  than looping over a whole list, return what each page gave, and run the
+  next batch in a new script. Use `waitUntil: "networkidle"` only for pages
+  that render their content after loading; the default load wait is enough
+  for most, and each idle wait adds seconds per page.
 - **Read the error before retrying.** Errors say what was found instead (the
   part of a selector that matches, a similar id, an element present but
   hidden or covered, the page still loading or on Chrome's error page) and
