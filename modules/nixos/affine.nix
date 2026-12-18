@@ -62,7 +62,9 @@ let
       upstreamDigest = "sha256:b649f5ce2384ffdf13c23bccf81d759e15973d59d0b0058af65d895a84373099";
       web =
         let
-          bundle = inputs.affine.packages.${pkgs.stdenv.hostPlatform.system}.web;
+          # Static files, built only for x86_64-linux by the fork; an aarch64
+          # host takes the same output.
+          bundle = inputs.affine.packages.x86_64-linux.web;
         in
         assert lib.assertMsg (
           bundle.version == version

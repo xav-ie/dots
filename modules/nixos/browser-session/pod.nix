@@ -17,6 +17,7 @@ let
       cfg = config.services.browser-session;
       gpu = import ../../_lib/gpu.nix;
       podman = lib.getExe pkgs.podman;
+      chromeAvailable = lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.google-chrome;
     in
     {
       imports = [ inputs.browser-session-mcp.nixosModules.default ];
@@ -46,8 +47,9 @@ let
             # Branded Chrome in new headless mode: its plugins, window.chrome and
             # Client Hints are the real ones, which is what lets bot-managed
             # logins (Verizon's Akamai) load; chrome-headless-shell gets 418s.
-            package = pkgs.google-chrome;
-            executable = "google-chrome-stable";
+            # Google ships no Linux arm64 Chrome, so nox-vm runs Chromium.
+            package = if chromeAvailable then pkgs.google-chrome else pkgs.chromium;
+            executable = if chromeAvailable then "google-chrome-stable" else "chromium";
             # Real-GPU WebGL via ANGLE-over-Vulkan on the NVIDIA driver: the
             # renderer string stays genuine (a software-GL spoof gets flagged for
             # inconsistency). Vulkan initializes headlessly; the GL/GLX path

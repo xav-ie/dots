@@ -3,6 +3,7 @@ let
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -41,8 +42,14 @@ let
 
         virtualisation.oci-containers.containers.${name} = {
           autoStart = true;
-          # server-b11176, linux/amd64.
-          image = "ghcr.io/ggml-org/llama.cpp:server@sha256:b74a168a10b13129ce8973582a5c699fadecde45945a8b8b004b79e34f4ff1ab";
+          # server-b11176, per-platform manifest.
+          image =
+            "ghcr.io/ggml-org/llama.cpp:server@"
+            + {
+              x86_64-linux = "sha256:b74a168a10b13129ce8973582a5c699fadecde45945a8b8b004b79e34f4ff1ab";
+              aarch64-linux = "sha256:9ec6c08be381cfd3ea66357e9e020179a5f9d3bd04f6ab424ec306fbc99ea33f";
+            }
+            .${pkgs.stdenv.hostPlatform.system};
           ports = [ "127.0.0.1:${cfg.port |> toString}:${containerPort |> toString}" ];
           volumes = [ "${stateDir}:/models" ];
           extraOptions = [
