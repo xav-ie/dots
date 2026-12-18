@@ -56,11 +56,7 @@
             hostName = "praesidium";
             # Build x86_64 Linux packages
             system = "x86_64-linux";
-            # Also support building for Linux in general
-            systems = [
-              "x86_64-linux"
-              "aarch64-linux"
-            ];
+            systems = [ "x86_64-linux" ];
             # Maximum number of parallel build jobs on praesidium
             maxJobs = 8;
             # Speed factor compared to local builds (higher = faster)
