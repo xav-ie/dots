@@ -1,12 +1,15 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       pkgs,
       ...
     }:
     let
-      tokenFile = config.sops.secrets."cloudflare/tunnels/praesidium".path;
+      host = config.networking.hostName;
+      secretName = "cloudflare/tunnels/${host}";
+      unit = "cloudflared-tunnel-${host}";
+      tokenFile = config.sops.secrets.${secretName}.path;
     in
     {
       config = {
@@ -18,14 +21,14 @@
         };
         users.groups.cloudflared = { };
 
-        sops.secrets."cloudflare/tunnels/praesidium" = {
+        sops.secrets.${secretName} = {
           owner = "cloudflared";
           group = "cloudflared";
-          restartUnits = [ "cloudflared-tunnel-praesidium.service" ];
+          restartUnits = [ "${unit}.service" ];
         };
 
-        systemd.services.cloudflared-tunnel-praesidium = {
-          description = "Cloudflare Tunnel for praesidium";
+        systemd.services.${unit} = {
+          description = "Cloudflare Tunnel for ${host}";
           # cloudflared queries the system resolver at startup; gate on
           # dns-online.target (defined in dns-online.nix) so the lookup hits
           # a *responsive* resolver rather than racing the socket bind.
@@ -65,4 +68,8 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.praesidium = module;
+  flake.modules.nixos.service-host = module;
 }
