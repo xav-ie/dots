@@ -10,25 +10,46 @@
 let
   inherit ((lib.importJSON "${executor-src}/apps/cli/package.json")) version;
 
+  # Per-platform downloads and the bun install output (each platform gets its
+  # own workerd, esbuild and dugite binaries).
+  platform =
+    {
+      x86_64-linux = {
+        bunZip = "bun-linux-x64-baseline";
+        bunHash = "sha256-4ERutVmVdy65iUvrrppr42jZhai5Jx7hJEhvmUbu3XY=";
+        arch = "x64";
+        releaseHash = "sha256-MOCsunrh/XoOvxw8jqfSJ7ZiXCfOctbZie4nfSvIxm0=";
+        nodeModulesHash = "sha256-2gK0Ls7qdBQQ3Yi8EZWxENN4yMzmcW2vGU5+XieK0ls=";
+      };
+      aarch64-linux = {
+        bunZip = "bun-linux-aarch64";
+        bunHash = "sha256-uqa7NvUdblhWHgK76oJQOKnfRU9nPW13bou/hvjHhQ4=";
+        arch = "arm64";
+        releaseHash = "sha256-45bWHD8kBfX/Ak+y73cSozzjZYm/OluonIzpElThmwY=";
+        nodeModulesHash = "sha256-3+BG9xjD6sjRZicF/RGeCl0GNa7s9IWvAgZnxCbD1xA=";
+      };
+    }
+    .${stdenv.hostPlatform.system};
+
   # Upstream builds with Bun 1.4.4 (oven/bun:1.4.4 in its images); 1.4.2 from
   # nixpkgs fails to apply the repo's patch to @alchemy.run/cloudflare-runtime.
   bun = pkgs.bun.overrideAttrs (_: {
     version = "1.4.4";
     src = pkgs.fetchurl {
-      url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-linux-x64-baseline.zip";
-      hash = "sha256-4ERutVmVdy65iUvrrppr42jZhai5Jx7hJEhvmUbu3XY=";
+      url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/${platform.bunZip}.zip";
+      hash = platform.bunHash;
     };
-    sourceRoot = "bun-linux-x64-baseline";
+    sourceRoot = platform.bunZip;
   });
 
-  # The published linux-x64 CLI archive. Everything native in it (workerd, the
+  # The published linux CLI archive. Everything native in it (workerd, the
   # bundled Git, the Rust telemetry collector, pglite, the viewer and web UI)
   # is used as released; only the server bundle compiled into `executor` is
   # rebuilt from patched source below. Upstream's own native builds need a
   # private patched Bun runtime and rustup, neither of which fits a sandbox.
   release = pkgs.fetchurl {
-    url = "https://github.com/UsefulSoftwareCo/executor/releases/download/executor%40${version}/executor-${version}-linux-x64.tgz";
-    hash = "sha256-MOCsunrh/XoOvxw8jqfSJ7ZiXCfOctbZie4nfSvIxm0=";
+    url = "https://github.com/UsefulSoftwareCo/executor/releases/download/executor%40${version}/executor-${version}-linux-${platform.arch}.tgz";
+    hash = platform.releaseHash;
   };
 
   # Fixed-output derivation for bun install (needs network access).
@@ -53,6 +74,10 @@ let
       runHook preBuild
       export HOME=$TMPDIR
       export BUN_INSTALL_CACHE_DIR=$(mktemp -d)
+      # The root prepare script runs a bin whose shebang is /usr/bin/env,
+      # which the sandbox lacks.
+      substituteInPlace package.json --replace-fail \
+        '"prepare": "effect-tsgo ' '"prepare": "node node_modules/@effect/tsgo/dist/effect-tsgo.cjs '
       bun install \
         --frozen-lockfile \
         --no-progress
@@ -72,7 +97,7 @@ let
 
     outputHashAlgo = "sha256";
     outputHashMode = "recursive";
-    outputHash = "sha256-2gK0Ls7qdBQQ3Yi8EZWxENN4yMzmcW2vGU5+XieK0ls=";
+    outputHash = platform.nodeModulesHash;
   };
 
   # The server bundle (standalone-bundle.mjs), built by upstream's own release
@@ -180,7 +205,7 @@ stdenv.mkDerivation {
     mkdir -p $TMPDIR/compile
     cp ${runtimeJs}/standalone-bundle.mjs $TMPDIR/compile/
     (cd $TMPDIR/compile && bun build --compile \
-      --target=bun-linux-x64 \
+      --target=bun-linux-${platform.arch} \
       --compile-executable-path=${bun}/bin/bun \
       --no-compile-autoload-dotenv \
       --no-compile-autoload-bunfig \
@@ -208,7 +233,10 @@ stdenv.mkDerivation {
     description = "Local AI executor with a CLI, local API server, and web UI";
     homepage = "https://github.com/UsefulSoftwareCo/executor";
     license = lib.licenses.mit;
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
     mainProgram = "executor";
   };
 }
