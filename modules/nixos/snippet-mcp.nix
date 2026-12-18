@@ -30,6 +30,13 @@ let
           description = "HTTP listen port. Picked just above executor (38972) and opencode (38971).";
         };
 
+        ageKeyFile = lib.mkOption {
+          type = lib.types.str;
+          default = config.sops.age.keyFile;
+          defaultText = lib.literalExpression "config.sops.age.keyFile";
+          description = "Age identity that decrypts and encrypts the snippets.";
+        };
+
       };
 
       config = lib.mkIf cfg.enable {
@@ -85,7 +92,7 @@ let
             # $CREDENTIALS_DIRECTORY. No executor-auth credential anymore:
             # the v1-only refresh call that used it is gone (see above).
             LoadCredential = [
-              "age-key:${config.sops.age.keyFile}"
+              "age-key:${cfg.ageKeyFile}"
             ];
             Restart = "on-failure";
             RestartSec = 5;
