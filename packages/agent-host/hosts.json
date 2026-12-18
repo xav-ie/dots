@@ -11,7 +11,7 @@
     "nox-vm": {
       "ssh": "nox-vm",
       "tunnel": "8eda05b4-c982-4ba5-8a27-026d477c74e4",
-      "tailnetIp": ""
+      "tailnetIp": "100.89.64.62"
     }
   }
 }
