@@ -7,6 +7,11 @@
       "ssh": "praesidium",
       "tunnel": "52eef81c-6ab4-4816-8323-24f7ed076f1c",
       "tailnetIp": "100.121.92.126"
+    },
+    "nox-vm": {
+      "ssh": "nox-vm",
+      "tunnel": "8eda05b4-c982-4ba5-8a27-026d477c74e4",
+      "tailnetIp": ""
     }
   }
 }
