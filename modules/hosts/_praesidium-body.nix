@@ -215,6 +215,11 @@ in
     # normal secret decrypts too late to set a password with.
     sops.secrets."${config.defaultUser}/hashed_password".neededForUsers = true;
 
+    # The snippets identity nox-vm also holds, so snippets.age stays readable
+    # on whichever host runs snippet-mcp.
+    sops.secrets."snippets/age-key" = { };
+    services.snippet-mcp.ageKeyFile = config.sops.secrets."snippets/age-key".path;
+
     users = {
       defaultUserShell = pkgs.zsh;
       users."${config.defaultUser}" = {
