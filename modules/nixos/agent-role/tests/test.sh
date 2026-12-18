@@ -49,7 +49,8 @@ cat >"$T/hosts.json" <<EOF
   "tailnetRecords": ["mcp"],
   "hosts": {
     "alpha": {"ssh": "alpha", "tunnel": "tunnel-alpha", "tailnetIp": "100.64.0.1"},
-    "beta": {"ssh": "beta", "tunnel": "tunnel-beta", "tailnetIp": "100.64.0.2"}
+    "beta": {"ssh": "beta", "tunnel": "tunnel-beta", "tailnetIp": "100.64.0.2"},
+    "delta": {"ssh": "delta", "tunnel": "tunnel-delta", "tailnetIp": ""}
   }
 }
 EOF
@@ -150,6 +151,8 @@ refused() { ! agent_host "$@" >/dev/null 2>&1; }
 expect "move without a host is usage" refused move
 expect "an unknown flag is usage" refused status --bogus
 expect "an unknown host is refused" refused move gamma
+out=$(agent_host init delta 2>&1) && fail "init of a host without a tailnet IP succeeded"
+expect "a host without a tailnet IP is refused" grep -q "no tailnetIp" <<<"$out"
 expect "move before init is refused" refused move beta
 
 echo "--- init alpha (dry run, then for real)"

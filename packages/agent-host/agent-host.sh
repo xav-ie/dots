@@ -50,6 +50,9 @@ host_field() {
 known_host() {
   [ -n "$(host_field "$1" ssh)" ] ||
     die "unknown host $1 (known: $(jq -r '.hosts | keys | join(", ")' "$hosts_file"))"
+  # A host listed before it joined the tailnet has no address to point DNS at.
+  [ -n "$(host_field "$1" tailnetIp)" ] ||
+    die "$1 has no tailnetIp in hosts.json yet"
 }
 
 on_host() {
