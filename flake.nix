@@ -199,7 +199,7 @@
     gtm-mcp-src.flake = false;
     # v2: 2.0.0-beta.23, tag executor@2.0.0-beta.23. Pinned by commit; the tag
     # name's "@" is awkward to encode in a flake ref.
-    executor-src.url = "github:RhysSullivan/executor/26d03a48953c948c794c5cd9d22eb3f6253c1482";
+    executor-src.url = "github:UsefulSoftwareCo/executor/d624b7dbd5f4b45d4ffe6d6b5eda7ba8aeafdbe8";
     executor-src.flake = false;
     bun-demincer-src.url = "github:xav-ie/bun-demincer/fix/linux-dataStart-byte-count";
     bun-demincer-src.flake = false;

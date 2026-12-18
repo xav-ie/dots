@@ -1,7 +1,7 @@
-From e773420a7fbb35cf6c5c7e231b1fc898bfb6706c Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Xavier Ruiz <github@xav.ie>
 Date: Thu, 15 Oct 2026 19:27:47 -0400
-Subject: [PATCH 1/3] Rank tool search by similarity vectors kept in the
+Subject: [PATCH 1/6] Rank tool search by similarity vectors kept in the
  database when EXECUTOR_EMBED_URL is set
 
 The local server passes an OpenAI compatible /v1/embeddings endpoint to the SDK.
@@ -30,20 +30,20 @@ ranked recorded searches best. Without the endpoint, or when the query embedding
 fails, search runs the BM25 statement unchanged.
 ---
  apps/local/server/README.md                   |   3 +
- .../local/server/src/implementation/server.ts |  26 ++-
+ .../local/server/src/implementation/server.ts | 120 ++++++-----
  packages/sdk/src/contracts/executor.ts        |  12 ++
  packages/sdk/src/implementation/create.ts     |  11 +-
  .../implementation/tool-search-embeddings.ts  | 204 ++++++++++++++++++
- .../src/implementation/tool-search-store.ts   | 163 +++++++++++++-
- .../sdk/src/implementation/tool-search.ts     | 103 ++++++++-
- 7 files changed, 510 insertions(+), 12 deletions(-)
+ .../src/implementation/tool-search-store.ts   | 164 +++++++++++++-
+ .../sdk/src/implementation/tool-search.ts     | 104 ++++++++-
+ 7 files changed, 559 insertions(+), 59 deletions(-)
  create mode 100644 packages/sdk/src/implementation/tool-search-embeddings.ts
 
 diff --git a/apps/local/server/README.md b/apps/local/server/README.md
-index 3ecdfa297..1b9b4d889 100644
+index 4d85e97c3..860f0a1b3 100644
 --- a/apps/local/server/README.md
 +++ b/apps/local/server/README.md
-@@ -67,6 +67,9 @@ directory. `bun run with:local …` loads 1Password values instead; see
+@@ -71,6 +71,9 @@ are resolved from the process working directory. `bun run with:local …` loads
  | `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                         |
  | `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. |
  | `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                            |
@@ -54,10 +54,10 @@ index 3ecdfa297..1b9b4d889 100644
  ### Key storage
  
 diff --git a/apps/local/server/src/implementation/server.ts b/apps/local/server/src/implementation/server.ts
-index 95874a3de..038540de3 100644
+index 28ee087c1..46437ddb5 100644
 --- a/apps/local/server/src/implementation/server.ts
 +++ b/apps/local/server/src/implementation/server.ts
-@@ -60,7 +60,13 @@ import {
+@@ -76,7 +76,13 @@ import {
    Scope,
    Stream,
  } from "effect";
@@ -72,10 +72,10 @@ index 95874a3de..038540de3 100644
  import { recordRequestRejections, requestTiming } from "@executor-js/telemetry/http";
  import { safeHttpClient } from "@executor-js/utils/safe-fetch";
  import type { HostEgress } from "@executor-js/utils/url-policy";
-@@ -154,6 +160,12 @@ export const localApi = (
-       const evaluation = yield* declarationConfig;
-       // MCP grants are checked again before each event delivery; OAuth starts after the executor.
-       const grants = yield* Deferred.make<LocalMcpOAuth>();
+@@ -270,55 +276,73 @@ export const localApi = (
+       const { runtime, workflows, declarations } = booted.runtime;
+       const oauth = booted.oauth;
+       const analytics = booted.analytics;
 +      const embedUrl = yield* Config.String("EXECUTOR_EMBED_URL").pipe(Config.option);
 +      const embedTimeout = yield* Config.Number("EXECUTOR_EMBED_TIMEOUT_MS").pipe(Config.option);
 +      const embedWeight = yield* Config.Number("EXECUTOR_EMBED_KEYWORD_WEIGHT").pipe(Config.option);
@@ -83,35 +83,124 @@ index 95874a3de..038540de3 100644
 +      // that guards app egress does not apply to it.
 +      const embedClient = yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer));
        const executor = yield* createExecutor({
-         database: storage,
-         secret: config.encryptionKey,
-@@ -172,6 +184,18 @@ export const localApi = (
+-        database: storage,
+-        secret: config.encryptionKey,
+-        origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,
+-        git: repositories,
+-        markdown: markdownRefusals,
+-        hooks: {
+-          ...localResourceLifecycle(Deferred.await(ready), sql),
+-          ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
+-        },
+-        blobs,
+-        runtime,
+-        workflows,
+-        registry,
+-        cache: {
+-          memory: makeDeclarationCache(evaluation.limits),
+-          durable: declarations,
+-          toolListings: evaluation.toolListings,
+-        },
+-        background: (work) => Effect.forkIn(work, server).pipe(Effect.as(true)),
+-        events: {
+-          sender: httpEventSender(egress),
+-          authorize: localEventAuthority(Deferred.await(grants)),
+-          allowInsecureCallbacks: config.urlPolicy.allowLoopbackHttp,
+-          ...(appsPlatform ? { newFormatDeclared: newFormatDeclared(sql) } : {}),
++    database: storage,
++    secret: config.encryptionKey,
++    origin: config.webhookOrigin ?? config.browserOrigin ?? `http://localhost:${config.port}`,
++    git: repositories,
++    markdown: markdownRefusals,
++    hooks: {
++      ...localResourceLifecycle(Deferred.await(ready), sql),
++      ...(localAccounts === undefined ? {} : { newFormatAccounts: localAccounts.links }),
++    },
++    blobs,
++    runtime,
++    workflows,
++    registry,
++    cache: {
++      memory: makeDeclarationCache(evaluation.limits),
++      durable: declarations,
++      toolListings: evaluation.toolListings,
++    },
++    background: (work) => Effect.forkIn(work, server).pipe(Effect.as(true)),
++    // Opt-in similarity ranking for tool search, fused with its word ranking.
++    ...Option.match(embedUrl, {
++      onNone: () => ({}),
++      onSome: (url) => ({
++        toolSearchEmbeddings: {
++          url,
++          timeoutMs: Option.getOrUndefined(embedTimeout),
++          keywordWeight: Option.getOrUndefined(embedWeight),
++          httpClient: embedClient,
          },
-         // Stale declarations refresh on the server's own lifetime.
-         background: (work) => Effect.forkIn(work, server).pipe(Effect.as(true)),
-+        // Opt-in similarity ranking for tool search, fused with its word ranking.
-+        ...Option.match(embedUrl, {
-+          onNone: () => ({}),
-+          onSome: (url) => ({
-+            toolSearchEmbeddings: {
-+              url,
-+              timeoutMs: Option.getOrUndefined(embedTimeout),
-+              keywordWeight: Option.getOrUndefined(embedWeight),
-+              httpClient: embedClient,
-+            },
-+          }),
-+        }),
-         events: {
-           sender: httpEventSender(egress),
-           authorize: localEventAuthority(Deferred.await(grants)),
+-        oauth: {
+-          httpClient,
+-          clientName: "Executor Local",
+-          urlPolicy: config.urlPolicy,
+-          ...(config.oauthClientMetadataUrl === undefined
+-            ? {}
+-            : { clientMetadataUrl: config.oauthClientMetadataUrl }),
+-        },
+-      }).pipe(
+-        startupPhase("sdk"),
+-        Effect.flatMap((built) =>
+-          localAccounts === undefined
+-            ? Effect.succeed(refusingNewFormat(built, appsHostHolds(sql)))
+-            : withLocalAppsHost(
+-                sql,
+-                storage,
+-                directory,
+-                config,
+-                localAccounts,
+-                repositories.blob,
+-              )(built),
+-        ),
+-      );
++      }),
++    }),
++    events: {
++      sender: httpEventSender(egress),
++      authorize: localEventAuthority(Deferred.await(grants)),
++      allowInsecureCallbacks: config.urlPolicy.allowLoopbackHttp,
++      ...(appsPlatform ? { newFormatDeclared: newFormatDeclared(sql) } : {}),
++    },
++    oauth: {
++      httpClient,
++      clientName: "Executor Local",
++      urlPolicy: config.urlPolicy,
++      ...(config.oauthClientMetadataUrl === undefined
++        ? {}
++        : { clientMetadataUrl: config.oauthClientMetadataUrl }),
++    },
++    }).pipe(
++    startupPhase("sdk"),
++    Effect.flatMap((built) =>
++      localAccounts === undefined
++        ? Effect.succeed(refusingNewFormat(built, appsHostHolds(sql)))
++        : withLocalAppsHost(
++            sql,
++            storage,
++            directory,
++            config,
++            localAccounts,
++            repositories.blob,
++          )(built),
++    ),
++    );
+       yield* Deferred.succeed(ready, executor);
+       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
+         observeLocalExecutor(executor, analytics, source);
 diff --git a/packages/sdk/src/contracts/executor.ts b/packages/sdk/src/contracts/executor.ts
-index ed5aabc0e..7edb75b0e 100644
+index 51e51750a..3acc1dcfb 100644
 --- a/packages/sdk/src/contracts/executor.ts
 +++ b/packages/sdk/src/contracts/executor.ts
-@@ -261,6 +261,18 @@ export interface ExecutorInputs {
-    * Without it, stale declarations revalidate first and revocation runs inline.
+@@ -339,6 +339,18 @@ export interface ExecutorInputs {
+    * of them together; 5 minutes by default. Only a test host shortens it.
     */
-   readonly background?: import("./declarations.ts").BackgroundWork;
+   readonly ownerRevocationBudget?: Duration.Input;
 +  /**
 +   * An OpenAI-compatible embeddings endpoint that tool search also ranks by similarity with,
 +   * fused with its word ranking; `keywordWeight` (0 to 1, 0 by default) is the word ranking's
@@ -128,10 +217,10 @@ index ed5aabc0e..7edb75b0e 100644
  
  /** A hex-encoded 256-bit key encrypts saved credentials with AES-GCM; a custom store replaces that. */
 diff --git a/packages/sdk/src/implementation/create.ts b/packages/sdk/src/implementation/create.ts
-index ccd376218..1f64a9787 100644
+index 495fe0dc4..a741da2b6 100644
 --- a/packages/sdk/src/implementation/create.ts
 +++ b/packages/sdk/src/implementation/create.ts
-@@ -38,6 +38,7 @@ import { makeOAuth } from "./oauth.ts";
+@@ -34,6 +34,7 @@ import { makeOAuth } from "./oauth.ts";
  import { makeDeclarationCache, makeDeclarations } from "./declarations.ts";
  import { makeListings } from "./listings.ts";
  import { makeToolSearch } from "./tool-search.ts";
@@ -139,7 +228,7 @@ index ccd376218..1f64a9787 100644
  import { makeEvents } from "./events.ts";
  import { AppEventSink, RuntimeProtocolFailed, type Runtime } from "../contracts/runtime.ts";
  
-@@ -139,7 +140,15 @@ export const createExecutor = (
+@@ -136,7 +137,15 @@ export const createExecutor = (
        workflows: { list: workflows.definitions },
        workflowRuns: workflows.runs,
      };
@@ -367,11 +456,11 @@ index 000000000..dc8535af1
 +};
 +export type ToolSearchEmbeddings = ReturnType<typeof makeToolSearchEmbeddings>;
 diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
-index 5cc5b3138..c497493f6 100644
+index e1985508f..c160eabdf 100644
 --- a/packages/sdk/src/implementation/tool-search-store.ts
 +++ b/packages/sdk/src/implementation/tool-search-store.ts
-@@ -60,6 +60,17 @@ const Kept = Schema.Struct({
-   superseded: Schema.NullOr(Schema.Number),
+@@ -54,6 +54,17 @@ const KeptOf = Schema.Struct({
+   target: Schema.NullOr(Schema.String),
  });
  const Listed = Schema.Struct({ listing: Schema.String });
 +const Pending = Schema.Struct({ text: Schema.String });
@@ -385,10 +474,10 @@ index 5cc5b3138..c497493f6 100644
 +  definitions: Schema.Array(Schema.Tuple([Schema.Int, Json])),
 +});
 +export type UntextedRow = typeof Untexted.Type;
- /** A ranked page as one row: every part of it read in the same statement. */
  const Ranked = Schema.Struct({
    total: Schema.Int,
-@@ -96,6 +107,8 @@ const batchChars = 1_000_000;
+   missing: Schema.Array(Schema.Int),
+@@ -76,6 +87,8 @@ const batchChars = 1_000_000;
  export const supersededRetentionMillis = 60 * 60_000;
  
  const BM25 = { k1: 1.2, b: 0.75 } as const;
@@ -397,7 +486,7 @@ index 5cc5b3138..c497493f6 100644
  
  export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
    const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-@@ -315,6 +328,97 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -293,11 +306,115 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
          );
          yield* supersede(row, now);
        }).pipe(sql.withTransaction, failed),
@@ -492,19 +581,12 @@ index 5cc5b3138..c497493f6 100644
 +        model text not null, digest bytea not null, embedding real[] not null,
 +        primary key (model, digest))`;
 +    }).pipe(failed),
-     /**
-      * One page of the targets' tools that match any term, ranked by BM25, or of every tool in
-      * target and name order when there are no terms, with everything the page shows. Statistics
-@@ -326,12 +430,24 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
-      * Ranking and reading the page's tools, definitions and routers are one statement, so they
-      * read one snapshot: a page never holds a row the scopes did not rank, even while another
-      * evaluation replaces the listing's rows. `missing` names targets whose listing has no rows.
-+     *
++    /**
 +     * With a query vector, items rank by weighted reciprocal rank fusion of their BM25 rank and
 +     * their rank by cosine similarity, each the best of their rows. An item without a vector yet
 +     * takes its BM25 rank for both, and items that match no term rank only among the 50 most
 +     * similar.
-      */
++     */
      page: (input: {
        readonly targets: ReadonlyArray<RankedTarget>;
        readonly terms: ReadonlyArray<string>;
@@ -520,7 +602,7 @@ index 5cc5b3138..c497493f6 100644
      }) =>
        Effect.gen(function* () {
          if (input.targets.length === 0)
-@@ -363,6 +479,48 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -339,6 +456,48 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                        + ${BM25.b}::float8 * hits.length / stats.avgdl)))::float8 as score
                  from hits join df using (term) cross join stats
                  group by hits.ordinal, hits.id, hits.name, hits.signature)`;
@@ -569,7 +651,7 @@ index 5cc5b3138..c497493f6 100644
          const [page] =
            yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
            present as (
-@@ -377,10 +535,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
+@@ -352,10 +511,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
              join executor_tool_search s on s.listing = t.listing
              where ${permitted}),
            ${scored},
@@ -582,19 +664,16 @@ index 5cc5b3138..c497493f6 100644
              select (array_agg(scope.id order by scope.ordinal, scope.id))[1] as id,
                min(scope.ordinal) as target, best.name, best.score,
 diff --git a/packages/sdk/src/implementation/tool-search.ts b/packages/sdk/src/implementation/tool-search.ts
-index 30ecdfde7..7e0166ee0 100644
+index 7ba9bde7c..cf3a45b3f 100644
 --- a/packages/sdk/src/implementation/tool-search.ts
 +++ b/packages/sdk/src/implementation/tool-search.ts
-@@ -3,7 +3,7 @@
-  * its target's labels. A listing's rows keep each shared `$defs` entry once, as the durable
-  * listing text does; only a page's tools are put back together with their definitions.
-  */
--import { Crypto, Effect, JsonPointer, Schema } from "effect";
-+import { Crypto, Effect, JsonPointer, Option, Schema } from "effect";
+@@ -1,4 +1,4 @@
+-import { Effect, JsonPointer, Schema } from "effect";
++import { Effect, JsonPointer, Option, Schema } from "effect";
+ import { hostCrypto, type HostCrypto } from "./host-crypto.ts";
+ import { Digest } from "effect/crypto";
  import { Hex } from "effect/encoding";
- import { type Json, JsonObject, StorageError } from "../contracts/shared.ts";
- import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
-@@ -18,7 +18,9 @@ import type { ToolListing } from "./listings.ts";
+@@ -16,7 +16,9 @@ import type { ToolListing } from "./listings.ts";
  import { restoreTool, shareListing, type StoredTool } from "./listing-json.ts";
  import type { InvocationSnapshot } from "./tools.ts";
  import { scopedSelection } from "./selection.ts";
@@ -603,23 +682,23 @@ index 30ecdfde7..7e0166ee0 100644
 +import type { ToolSearchEmbeddings } from "./tool-search-embeddings.ts";
 +import type { BackgroundWork } from "../contracts/declarations.ts";
  
- /** Lowercase words, with camelCase and snake_case split and a plural `s` removed. */
  export const words = (text: string): Array<string> =>
-@@ -41,7 +43,12 @@ const stem = (word: string) =>
-  * The names and descriptions of a tool's top-level input properties, after a top-level reference,
-  * read from its listed schema.
-  */
+   text
+@@ -34,7 +36,12 @@ const stem = (word: string) =>
+       ? word.slice(0, -1)
+       : word;
+ 
 -const inputText = (tool: Tool): ReadonlyArray<string> => {
 +const inputText = (tool: Tool): ReadonlyArray<string> =>
 +  inputProperties(tool).flatMap(([name, description]) =>
 +    description === undefined ? [name] : [name, description],
 +  );
-+/** A tool's top-level input properties with their descriptions. */
++
 +const inputProperties = (tool: Tool): ReadonlyArray<readonly [string, string | undefined]> => {
    const input: JsonObject = Schema.is(JsonObject)(tool.inputSchema) ? tool.inputSchema : {};
    const ref = typeof input.$ref === "string" ? input.$ref : undefined;
    const reference = ref?.match(/^#\/(?:\$defs|definitions)\/([^/]+)$/)?.[1];
-@@ -53,9 +60,9 @@ const inputText = (tool: Tool): ReadonlyArray<string> => {
+@@ -46,9 +53,9 @@ const inputText = (tool: Tool): ReadonlyArray<string> => {
          ? undefined
          : objectOf(definitions[JsonPointer.unescapeToken(reference)]).properties,
    );
@@ -631,8 +710,8 @@ index 30ecdfde7..7e0166ee0 100644
    });
  };
  const objectOf = (value: unknown): JsonObject => (Schema.is(JsonObject)(value) ? value : {});
-@@ -81,11 +88,82 @@ const toolTerms = (listing: ToolListing, tool: Tool) => {
-   ].flatMap(words);
+@@ -82,11 +89,83 @@ type ListingHead = {
+   readonly at: number;
  };
  
 +/**
@@ -673,7 +752,7 @@ index 30ecdfde7..7e0166ee0 100644
 +
  export const makeToolSearch = (options: {
    readonly store: ToolSearchStore;
-   readonly crypto: Crypto.Crypto;
+   readonly crypto: HostCrypto;
 +  /** Ranks by similarity too, for queries with words; vectors fill on `background`. */
 +  readonly embeddings?: ToolSearchEmbeddings | undefined;
 +  readonly background?: BackgroundWork | undefined;
@@ -686,7 +765,8 @@ index 30ecdfde7..7e0166ee0 100644
 +    prepared
 +      ? Effect.void
 +      : store.prepareVectors.pipe(Effect.tap(Effect.sync(() => void (prepared = true)))),
-+  ); /**
++  );
++  /**
 +   * Give tool rows their embedding texts, then embed the texts without a vector, on the
 +   * executor's lifetime. Writes never make texts, so a listing kept from before the model was
 +   * configured, or written by a server without one, gets them here too.
@@ -713,19 +793,19 @@ index 30ecdfde7..7e0166ee0 100644
 +          }),
 +        );
    const digest = (text: string) =>
-     options.crypto.digest("SHA-256", encoder.encode(text)).pipe(
-       Effect.map(Hex.encode),
-@@ -210,6 +288,7 @@ export const makeToolSearch = (options: {
-           },
-           content,
-         );
-+        yield* fill(false);
-       }).pipe(
-         Effect.withSpan("sdk.tools.search.write", {
-           attributes: { "executor.app.id": state.app.id, "executor.tools": listing.items.length },
-@@ -231,11 +310,23 @@ export const makeToolSearch = (options: {
-             labels: rest.labels.flatMap(words),
-           })),
+     options.crypto.digest.digest(Digest.sha256, encoder.encode(text)).pipe(Effect.map(Hex.encode));
+   const target = (accounts: AppAccounts) => {
+@@ -114,6 +193,7 @@ export const makeToolSearch = (options: {
+         ].join("\n"),
+       );
+       yield* store.write({ ...head, digest: digested, routers: listing.routers }, content);
++      yield* fill(false);
+     }).pipe(
+       Effect.withSpan("sdk.tools.search.write", {
+         attributes: { "executor.app.id": head.app, "executor.tools": listing.items.length },
+@@ -227,11 +307,23 @@ export const makeToolSearch = (options: {
+               }),
+             ),
          );
 +        const query =
 +          embeddings === undefined || terms.length === 0 || embeddings.keywordWeight === 1
@@ -747,6 +827,3 @@ index 30ecdfde7..7e0166ee0 100644
          });
          const definitions = new Map(
            ranked.definitions.map(([listing, position, definition]) => [
--- 
-2.55.0
-

@@ -1,7 +1,7 @@
-From 6d868d9cbf992930cb9230c79e1c4010e5c648f6 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Xavier Ruiz <github@xav.ie>
 Date: Thu, 15 Oct 2026 15:04:22 -0400
-Subject: [PATCH 2/3] Add an opt-in JSONL usage log of MCP searches and tool
+Subject: [PATCH 2/6] Add an opt-in JSONL usage log of MCP searches and tool
  calls
 
 EXECUTOR_USAGE_LOG=<path> makes the local server append one line per search
@@ -13,48 +13,46 @@ ID, so offline evals can join a search to the tools the session called next.
 The shared MCP package records through an McpUsage reference that is unset by
 default, so hosts that do not provide it behave as before.
 ---
- apps/local/server/src/implementation/mcp.ts   | 17 ++++-
+ apps/local/server/src/implementation/mcp.ts   | 10 +++
  .../server/src/implementation/usage-log.ts    | 40 +++++++++++
- packages/mcp/src/implementation/execute.ts    | 51 ++++++++++++--
+ packages/mcp/src/implementation/execute.ts    | 47 +++++++++++--
  packages/mcp/src/implementation/usage.ts      | 69 +++++++++++++++++++
  packages/mcp/src/index.ts                     |  1 +
- 5 files changed, 172 insertions(+), 6 deletions(-)
+ 5 files changed, 163 insertions(+), 4 deletions(-)
  create mode 100644 apps/local/server/src/implementation/usage-log.ts
  create mode 100644 packages/mcp/src/implementation/usage.ts
 
 diff --git a/apps/local/server/src/implementation/mcp.ts b/apps/local/server/src/implementation/mcp.ts
-index d7e02b91a..8485589cb 100644
+index 9d3537a5a..67e92629b 100644
 --- a/apps/local/server/src/implementation/mcp.ts
 +++ b/apps/local/server/src/implementation/mcp.ts
-@@ -12,8 +12,15 @@ import {
- import { localRequest } from "./auth.ts";
- import type { ServerConfig } from "../contracts/config.ts";
- import { LocalMcpUnauthorized, type LocalMcpOAuth } from "./mcp-oauth.ts";
-+import { localUsageLog } from "./usage-log.ts";
- /** Local access and documentation I/O for the shared MCP implementation. */
--import { makeMcp, refusedMcpRequest, type McpBackend, type McpLimits } from "@executor-js/mcp";
-+import {
-+  makeMcp,
-+  McpUsage,
-+  refusedMcpRequest,
-+  type McpBackend,
-+  type McpLimits,
-+} from "@executor-js/mcp";
- import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
+@@ -23,12 +23,14 @@ import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } fro
  import {
-   ElicitationFailed,
-@@ -197,6 +204,7 @@ export const localMcp = (
+   CurrentMcpExecution,
+   makeMcp,
++  McpUsage,
+   refusedMcpRequest,
+   type McpBackend,
+   type McpLimits,
+ } from "@executor-js/mcp";
+ import { recordCallDetails, type ToolCallCaller } from "@executor-js/sdk/tool-call-log";
+ import type { LocalToolCallLog } from "./tool-call-log.ts";
++import { localUsageLog } from "./usage-log.ts";
+ 
+ type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
+ import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
+@@ -378,6 +380,7 @@ export const localMcp = (
        limits,
        annotateSkillRead,
      });
 +    const usage = yield* localUsageLog;
-     const http = Effect.gen(function* () {
-       const request = yield* localRequest(config.port, config.browserOrigin);
-       const address = requestedMcpAddress(new URL(request.url, oauth.origin));
-@@ -221,6 +229,13 @@ export const localMcp = (
-       return yield* host.http.pipe(
-         Effect.provideService(RequestBackend, backend),
-         Effect.provideService(Caller, grant.id),
+     const authorized = (
+       authorization: string | undefined,
+       headers: Headers,
+@@ -438,6 +441,13 @@ export const localMcp = (
+           RequestToolMode,
+           grant.target.kind === "mcp" ? grantToolMode(grant.target) : undefined,
+         ),
 +        Effect.provideService(
 +          McpUsage,
 +          usage?.({
@@ -63,8 +61,8 @@ index d7e02b91a..8485589cb 100644
 +          }),
 +        ),
        );
-     }).pipe(
-       Effect.catchTags({
+     }).pipe(Effect.catchTags(refusals));
+     const whoami = Effect.gen(function* () {
 diff --git a/apps/local/server/src/implementation/usage-log.ts b/apps/local/server/src/implementation/usage-log.ts
 new file mode 100644
 index 000000000..bad8f6931
@@ -112,10 +110,10 @@ index 000000000..bad8f6931
 +      ).pipe(Effect.asVoid);
 +});
 diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
-index d0ca503bf..bcee6849b 100644
+index e77b2042a..1301f419e 100644
 --- a/packages/mcp/src/implementation/execute.ts
 +++ b/packages/mcp/src/implementation/execute.ts
-@@ -25,7 +25,7 @@ import {
+@@ -30,7 +30,7 @@ import {
    type ToolSearchScope,
    type ToolSearchTarget,
  } from "@executor-js/sdk/core";
@@ -124,15 +122,15 @@ index d0ca503bf..bcee6849b 100644
  import {
    diagnostic,
    diagnosticSummary,
-@@ -34,6 +34,7 @@ import {
-   reportFailure,
- } from "./diagnostics.ts";
+@@ -43,6 +43,7 @@ import {
  import { nearest } from "./suggestions.ts";
+ import { truncateWholeCharacters as cut } from "./truncate.ts";
+ import { withOperationSpan } from "./telemetry.ts";
 +import { recordUsage, usageErrorCode, usageResults, type McpUsageEvent } from "./usage.ts";
  import type { McpAppAccounts } from "../contracts/targets.ts";
- import type { McpBackend } from "../contracts/backend.ts";
- import { accountSummary, accountsKey, discoveryAccounts } from "./accounts.ts";
-@@ -572,6 +573,28 @@ const fill = <A, B, E>(
+ import {
+   ExpectedAppSlug,
+@@ -668,6 +669,28 @@ const fill = <A, B, E>(
      return items;
    });
  
@@ -158,28 +156,28 @@ index d0ca503bf..bcee6849b 100644
 +      : [],
 +  });
 +
- /**
-  * One page of `tools.search`: exact callable paths, one-line descriptions and input types, with
-  * each app and titled router listed once. `remaining` and `next` count from the last item the
-@@ -629,7 +652,7 @@ const searchPage = <E extends Error>(
+ const searchPage = <E extends Error>(
+   searchable: Searchable<E>,
+   lost: Lost,
+@@ -736,7 +759,7 @@ const searchPage = <E extends Error>(
        remaining,
        next: remaining > 0 ? { ...input, offset: offset + page.length } : null,
      };
 -  });
 +  }).pipe(recordUsage(searchUsage(input)));
  
- /**
-  * One page of CodeMode's global `search()`, ranked as `tools.search` ranks, in the shape CodeMode's
-@@ -668,7 +691,7 @@ const globalSearchPage = <E extends Error>(
+ const globalSearchPage = <E extends Error>(
+   searchable: Searchable<E>,
+@@ -769,7 +792,7 @@ const globalSearchPage = <E extends Error>(
      );
      const remaining = ranked.remaining + ranked.items.length - items.length;
      return { items, remaining, next: remaining > 0 ? { offset: offset + items.length } : null };
 -  });
 +  }).pipe(recordUsage(searchUsage(input)));
  
- /**
-  * Full detail for exact tool paths. A path that names no tool is reported with the paths in its
-@@ -705,7 +728,13 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
+ const describeTools = <E>(
+   described: Described<E>,
+@@ -818,7 +841,13 @@ const describeTools = <E>(
          namespaces.set(space.path, space);
      }
      return { items, namespaces: [...namespaces.values()], missing };
@@ -192,29 +190,25 @@ index d0ca503bf..bcee6849b 100644
 +    })),
 +  );
  
- /**
-  * The apps a program names, which discovery loads before it runs, and why it may reach others.
-@@ -963,7 +992,19 @@ function catalog(
-               });
-               if (result.status !== "completed") return yield* approvalRequired(result);
-               return result.value;
--            }).pipe(Effect.mapError((error) => toolError(diagnostic(error)))),
-+            }).pipe(
-+              recordUsage((exit, durationMs) => {
-+                const errorCode = usageErrorCode(exit);
-+                return {
-+                  type: "call",
-+                  path: entry.path,
-+                  ok: errorCode === undefined,
-+                  durationMs,
-+                  ...(errorCode === undefined ? {} : { errorCode }),
-+                };
-+              }),
-+              Effect.mapError((error) => toolError(diagnostic(error))),
-+            ),
-           ),
-         );
-     /** The program's own tool for an entry, built when the program's catalog takes its app. */
+ export type Reach = {
+   readonly apps: ReadonlySet<string>;
+@@ -1181,6 +1210,16 @@ function catalog(
+                 if (result.toolError === true) yield* toolReportedError(progress);
+                 return result.value;
+               }).pipe(
++                recordUsage((exit, durationMs) => {
++                  const errorCode = usageErrorCode(exit);
++                  return {
++                    type: "call",
++                    path: entry.path,
++                    ok: errorCode === undefined,
++                    durationMs,
++                    ...(errorCode === undefined ? {} : { errorCode }),
++                  };
++                }),
+                 Effect.mapError((error) => {
+                   const reference = recorded.reference();
+                   return toolError(
 diff --git a/packages/mcp/src/implementation/usage.ts b/packages/mcp/src/implementation/usage.ts
 new file mode 100644
 index 000000000..69d069ecf
@@ -291,17 +285,14 @@ index 000000000..69d069ecf
 +    : "Error";
 +};
 diff --git a/packages/mcp/src/index.ts b/packages/mcp/src/index.ts
-index 651a6fadf..89fc93396 100644
+index 9c079b66a..aefbaddb9 100644
 --- a/packages/mcp/src/index.ts
 +++ b/packages/mcp/src/index.ts
-@@ -8,6 +8,7 @@ export { mcp, makeMcp } from "./implementation/server.ts";
- export { skills } from "./implementation/skills.ts";
+@@ -11,6 +11,7 @@ export { skills } from "./implementation/skills.ts";
+ export { eventsHandler } from "./implementation/events.ts";
  export { makeExecutions, runningPrograms } from "./implementation/executions.ts";
- export { refusedMcpRequest } from "./implementation/diagnostics.ts";
+ export { failureReference, refusedMcpRequest } from "./implementation/diagnostics.ts";
 +export { McpUsage, type McpUsageEvent } from "./implementation/usage.ts";
  
  export * from "./contracts/browser.ts";
  export * from "./contracts/browser-tools.ts";
--- 
-2.55.0
-

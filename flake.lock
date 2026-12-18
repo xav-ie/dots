@@ -607,17 +607,17 @@
     "executor-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1792054930,
-        "narHash": "sha256-wGzl+X6X37LqWaQs4IMOTqP8ZtXjXtz5RdrgcJ4KKK0=",
-        "owner": "RhysSullivan",
+        "lastModified": 1797506677,
+        "narHash": "sha256-KjxFyxulY+pY2XCCOi3o4ysbcq/ZjGHYF3iKx2V3zA8=",
+        "owner": "UsefulSoftwareCo",
         "repo": "executor",
-        "rev": "26d03a48953c948c794c5cd9d22eb3f6253c1482",
+        "rev": "d624b7dbd5f4b45d4ffe6d6b5eda7ba8aeafdbe8",
         "type": "github"
       },
       "original": {
-        "owner": "RhysSullivan",
+        "owner": "UsefulSoftwareCo",
         "repo": "executor",
-        "rev": "26d03a48953c948c794c5cd9d22eb3f6253c1482",
+        "rev": "d624b7dbd5f4b45d4ffe6d6b5eda7ba8aeafdbe8",
         "type": "github"
       }
     },
