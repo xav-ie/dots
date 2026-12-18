@@ -131,7 +131,6 @@ let
             ++ map (d: "/var/lib/protonmail-bridge/**/${d}") [
               "logs"
               "updates"
-              "gluon"
             ];
           keep = [
             "--keep-within-hourly"
