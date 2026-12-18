@@ -207,7 +207,8 @@ let
         containers = {
           "${subdomain}-postgres" = {
             containerConfig = {
-              image = "docker.io/pgvector/pgvector:pg16";
+              # The database was created under trixie's glibc 2.41 collation; bookworm builds mismatch it.
+              image = "docker.io/pgvector/pgvector:pg16-trixie@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30";
               pod = pods."${subdomain}-pod".ref;
               # Loopback only, so trust auth admits nothing outside the pod.
               exec = [
