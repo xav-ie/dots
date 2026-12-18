@@ -74,6 +74,8 @@ let
         COPY . /app/static/
       '';
       image = builds.${subdomain}.ref;
+      # Started and stopped with the rest of the agent role (agent-role.nix).
+      roleTarget = "agent-role.target";
 
       # The pod resolves `localhost` to ::1 while these services bind IPv4, so
       # every in-pod address is spelled 127.0.0.1.
@@ -184,13 +186,21 @@ let
       systemd.services.${subdomain}.restartTriggers = [ web ];
 
       virtualisation.quadlet = {
-        builds.${subdomain}.buildConfig = {
-          file = "${containerfile}";
-          workdir = "${web}";
-          tag = "localhost/affine:${version}-dots";
+        builds.${subdomain} = {
+          buildConfig = {
+            file = "${containerfile}";
+            workdir = "${web}";
+            tag = "localhost/affine:${version}-dots";
+          };
+          autoStart = roleTarget;
+          unitConfig.PartOf = [ roleTarget ];
         };
 
-        pods."${subdomain}-pod".podConfig = { };
+        pods."${subdomain}-pod" = {
+          podConfig = { };
+          autoStart = roleTarget;
+          unitConfig.PartOf = [ roleTarget ];
+        };
 
         containers = {
           "${subdomain}-postgres" = {
@@ -212,6 +222,8 @@ let
               volumes = [ "${dataDir}/postgres:/var/lib/postgresql/data" ];
             };
             serviceConfig.Restart = "always";
+            autoStart = roleTarget;
+            unitConfig.PartOf = [ roleTarget ];
           };
 
           "${subdomain}-redis" = {
@@ -226,6 +238,8 @@ let
               volumes = [ "${dataDir}/redis:/data" ];
             };
             serviceConfig.Restart = "always";
+            autoStart = roleTarget;
+            unitConfig.PartOf = [ roleTarget ];
           };
 
           # Runs on every start, as upstream's compose does: migrations are
@@ -268,7 +282,9 @@ let
               TimeoutStartSec = "10min";
               Type = "oneshot";
             };
+            autoStart = roleTarget;
             unitConfig = {
+              PartOf = [ roleTarget ];
               After = [
                 "${subdomain}-postgres.service"
                 "${subdomain}-redis.service"
@@ -297,7 +313,9 @@ let
               };
             };
             serviceConfig.Restart = "always";
+            autoStart = roleTarget;
             unitConfig = {
+              PartOf = [ roleTarget ];
               After = [ "${subdomain}-migrate.service" ];
               Requires = [ "${subdomain}-migrate.service" ];
             };

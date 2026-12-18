@@ -1,0 +1,12 @@
+{
+  "zone": "lalala.casa",
+  "tunnelRecords": ["executor", "chrome-takeover", "messages", "affine"],
+  "tailnetRecords": ["mcp", "home.executor"],
+  "hosts": {
+    "praesidium": {
+      "ssh": "praesidium",
+      "tunnel": "52eef81c-6ab4-4816-8323-24f7ed076f1c",
+      "tailnetIp": "100.121.92.126"
+    }
+  }
+}

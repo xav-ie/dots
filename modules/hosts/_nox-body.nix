@@ -103,7 +103,10 @@ in
         pkgs.bash
         pkgs.zsh
       ];
-      systemPackages = with pkgs; [ coreutils ];
+      systemPackages = [
+        pkgs.coreutils
+        pkgs.pkgs-mine.agent-host
+      ];
       pathsToLink = [ "/Applications" ];
       # use the version of nix that is from nix-darwin and home-manager and
       # disable using /nix/var/nix/profiles/default and ~/.nixprofile
