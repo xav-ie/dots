@@ -242,20 +242,30 @@ slack-tokens name="slack":
     if $name not-in ["slack" "slack-b"] {
       error make { msg: $"unknown Slack server '($name)', expected slack or slack-b" }
     }
-    print $"Tokens for ($name)."
-    print "In a browser signed into Slack, open https://app.slack.com and press F12."
-    print ""
-    print "xoxc — Console tab, paste this and copy the token next to the workspace you want:"
-    print ""
-    print "    Object.values(JSON.parse(localStorage.localConfig_v2).teams).map(t => t.name + '  ' + t.token).join('\\n')"
-    print ""
-    let xoxc = (input "  paste xoxc: " | str trim)
-    print ""
-    print "xoxd — Application tab -> Storage -> Cookies -> https://app.slack.com -> `d`."
-    print "(HttpOnly, so the console can't read it. Copy the Value column.)"
-    print ""
-    let raw = (input "  paste xoxd: " | str trim)
-    print ""
+
+    # Prompts for one token and fails before the next prompt if it lacks the prefix.
+    def ask [kind: string] {
+      let token = (input --reedline $"  paste ($kind): " | str trim)
+      if not ($token | str starts-with $"($kind)-") {
+        error make { msg: $"that is not a ($kind)- token \(got '($token | str substring 0..8)'\)" }
+      }
+      $token
+    }
+
+    let snippet = r#'Object.values(JSON.parse(localStorage.localConfig_v2).teams).map(t => t.name + '  ' + t.token).join('\n')'#
+    print $"Tokens for ($name).
+    In a browser signed into Slack, open https://app.slack.com and press F12.
+
+    xoxc — Console tab, paste this and copy the token next to the workspace you want:
+
+        ($snippet)
+    "
+    let xoxc = (ask xoxc)
+    print "
+    xoxd — Application tab -> Storage -> Cookies -> https://app.slack.com -> `d`.
+    \(HttpOnly, so the console can't read it. Copy the Value column.\)
+    "
+    let raw = (ask xoxd)
 
     # Slack only accepts the cookie percent-encoded (`%2F`, `%2B`, `%3D`).
     # DevTools shows it decoded when "Show URL-decoded" is ticked; the token
@@ -264,16 +274,9 @@ slack-tokens name="slack":
       $raw | str replace -a "/" "%2F" | str replace -a "+" "%2B" | str replace -a "=" "%3D"
     }
 
-    if not ($xoxc | str starts-with "xoxc-") {
-      error make { msg: $"that is not an xoxc- token \(got '($xoxc | str substring 0..8)'\)" }
-    }
-    if not ($xoxd | str starts-with "xoxd-") {
-      error make { msg: $"that is not an xoxd- token \(got '($xoxd | str substring 0..8)'\)" }
-    }
-
-    print $"  xoxc ($xoxc | str substring 0..12)…   xoxd ($xoxd | str substring 0..12)…"
-    sudo sops set secrets/main.yaml $'["($name)"]["xoxc_token"]' $'"($xoxc)"'
-    sudo sops set secrets/main.yaml $'["($name)"]["xoxd_token"]' $'"($xoxd)"'
+    print $"\n  xoxc ($xoxc | str substring 0..12)…   xoxd ($xoxd | str substring 0..12)…"
+    # Replaces the whole branch; stdin keeps the tokens out of process listings.
+    { xoxc_token: $xoxc, xoxd_token: $xoxd } | to json | sudo sops set --value-stdin secrets/main.yaml $'["($name)"]'
     print $"Updated ($name) tokens in secrets/main.yaml. Run `just` to re-render + restart the proxy."
 
 # Refresh the edit-broker service's upstream credentials (modules/{nixos,darwin}/edit-broker.nix).
