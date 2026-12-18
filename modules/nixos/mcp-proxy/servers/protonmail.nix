@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { pkgs, ... }:
     let
       inherit (pkgs.pkgs-mine) protonmail-mcp;
@@ -43,4 +43,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

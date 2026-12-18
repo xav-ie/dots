@@ -6,8 +6,8 @@
 # proxy setting) and trusting `client.bundle`; see servers/github.nix. If the service
 # fails, the opted in servers fail with it instead of writing unchecked.
 { inputs, ... }:
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -80,4 +80,8 @@
         networking.firewall.interfaces.podman0.allowedTCPPorts = [ port ];
       };
     };
+in
+{
+  flake.modules.nixos.praesidium = module;
+  flake.modules.nixos.service-host = module;
 }

@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { config, pkgs, ... }:
     let
       rg = config.services.refguard-proxy.client;
@@ -35,4 +35,7 @@
         inherit (rg) extraHosts volumes;
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

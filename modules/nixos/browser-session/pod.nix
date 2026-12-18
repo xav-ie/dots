@@ -4,8 +4,8 @@
 # (server.nix). Chrome's DevTools port has no auth and binds the pod's loopback,
 # so only browser-session's own code can reach it: not the host, not the mcp
 # container's other servers, not any other container.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       inputs,
       config,
@@ -106,4 +106,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

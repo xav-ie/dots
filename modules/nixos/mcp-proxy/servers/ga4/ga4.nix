@@ -2,6 +2,33 @@
   inputs,
   ...
 }:
+let
+  module =
+    { pkgs, ... }:
+    let
+      inherit (pkgs.pkgs-mine) ga4-mcp ga4-login;
+      stateDir = "/data-ga4";
+    in
+    {
+      systemd.tmpfiles.rules = [ "d /var/lib/ga4 0700 root root -" ];
+
+      services.mcp-proxy.servers.ga4 = {
+        command = "${ga4-mcp}/bin/ga4-mcp";
+        packages = [
+          ga4-mcp
+          ga4-login
+        ];
+        volumes = [ "/var/lib/ga4:${stateDir}" ];
+        # Same desktop OAuth client as the gtm server — reusing its
+        # sops keys means no new secrets to mint; only the consent (which
+        # scopes the refresh token to analytics.readonly) happens in-container.
+        secretEnvVars = {
+          GA4_CLIENT_ID = "gtm/client_id";
+          GA4_CLIENT_SECRET = "gtm/client_secret";
+        };
+      };
+    };
+in
 {
   # Colocated like gtm: the uv workspace (pyproject.toml + uv.lock) pins
   # analytics-mcp 0.8.0 and its whole tree; uv2nix builds a sealed venv from
@@ -69,29 +96,5 @@
       };
     };
 
-  flake.modules.nixos.praesidium =
-    { pkgs, ... }:
-    let
-      inherit (pkgs.pkgs-mine) ga4-mcp ga4-login;
-      stateDir = "/data-ga4";
-    in
-    {
-      systemd.tmpfiles.rules = [ "d /var/lib/ga4 0700 root root -" ];
-
-      services.mcp-proxy.servers.ga4 = {
-        command = "${ga4-mcp}/bin/ga4-mcp";
-        packages = [
-          ga4-mcp
-          ga4-login
-        ];
-        volumes = [ "/var/lib/ga4:${stateDir}" ];
-        # Same desktop OAuth client as the gtm server — reusing its
-        # sops keys means no new secrets to mint; only the consent (which
-        # scopes the refresh token to analytics.readonly) happens in-container.
-        secretEnvVars = {
-          GA4_CLIENT_ID = "gtm/client_id";
-          GA4_CLIENT_SECRET = "gtm/client_secret";
-        };
-      };
-    };
+  flake.modules.nixos.agent-services = module;
 }

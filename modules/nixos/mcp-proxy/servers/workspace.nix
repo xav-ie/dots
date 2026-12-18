@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -64,4 +64,7 @@
       # by the `Account` header (see headerRoutes in ../mcp-proxy.nix).
       services.mcp-proxy.headerRoutes.workspace = lib.genAttrs accounts (account: "workspace-${account}");
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

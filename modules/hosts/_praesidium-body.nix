@@ -40,7 +40,6 @@ in
     # seat / inbound HTTP to allowlisted hosts), drop to hardware minimum when
     # all quiet. See modules/nixos/power-save/.
     services.power-save.enable = true;
-    services.rcsd.enable = true;
 
     # CUDA is NOT enabled host-wide. `cudaSupport` is a global rebuild switch:
     # it turns on CUDA for every package that can take it, which drags firefox,

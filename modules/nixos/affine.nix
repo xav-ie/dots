@@ -39,8 +39,8 @@
 # puts storage/, config/ and the dump back under /var/lib/affine, then
 #   sudo podman exec -i affine-postgres pg_restore -U affine -d affine --clean --if-exists < /var/lib/affine/backup/affine.dump
 # and start affine.service.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       inputs,
@@ -305,4 +305,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

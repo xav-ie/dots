@@ -1,8 +1,8 @@
 # The shared headless Chrome, as a container in the browser-session pod. The
 # image carries the host's fontconfig, timezone and locale so the fingerprint
 # matches the host unit it replaces.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -86,4 +86,7 @@
         '';
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

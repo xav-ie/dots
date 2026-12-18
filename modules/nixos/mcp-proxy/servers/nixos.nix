@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { inputs, pkgs, ... }:
     let
       mcp-nixos = inputs.mcp-nixos.packages.${pkgs.stdenv.hostPlatform.system}.default;
@@ -10,4 +10,7 @@
         packages = [ mcp-nixos ];
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

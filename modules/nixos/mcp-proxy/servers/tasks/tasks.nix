@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { pkgs, ... }:
     let
       dataDir = "/var/lib/tasks-mcp";
@@ -18,4 +18,7 @@
         volumes = [ "${dataDir}:/data/tasks" ];
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

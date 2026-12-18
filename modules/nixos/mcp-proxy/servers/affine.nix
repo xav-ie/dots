@@ -2,8 +2,8 @@
 # password, since the AFFiNE accounts otherwise only have OIDC. The hostname
 # resolves to the host's traefik, which serves AFFiNE without the Cloudflare
 # Access check that guards the public route.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { config, pkgs, ... }:
     let
       inherit (config.services.local-networking) baseDomain;
@@ -27,4 +27,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

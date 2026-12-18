@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { pkgs, ... }:
     {
       services.mcp-proxy.servers.discord = {
@@ -11,4 +11,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

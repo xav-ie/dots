@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { pkgs, ... }:
     let
       server = pkgs.writers.writePython3Bin "agent-mcp-server" {
@@ -31,4 +31,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

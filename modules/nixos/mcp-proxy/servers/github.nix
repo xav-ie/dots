@@ -1,7 +1,7 @@
 # GitHub MCP server, run here rather than GitHub's hosted one so its API calls go
 # through the refguard proxy (refguard-proxy.nix), which checks every write first.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     { config, pkgs, ... }:
     let
       rg = config.services.refguard-proxy.client;
@@ -26,4 +26,7 @@
         inherit (rg) extraHosts volumes;
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

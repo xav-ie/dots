@@ -2,8 +2,8 @@
 # daemons, as one container in Chrome's pod; the reaper runs in it on a host
 # timer. Traefik routes mcp.<base>/servers/browser-session/ here, so Executor's
 # URL is the same one the mcp-proxy container used to serve.
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -218,4 +218,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

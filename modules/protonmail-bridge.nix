@@ -6,9 +6,8 @@ let
   dataDir = "/var/lib/protonmail-bridge";
   network = "protonmail";
   image = "localhost/protonmail-bridge:latest";
-in
-{
-  flake.modules.nixos.praesidium =
+
+  module =
     { pkgs, ... }:
     let
       # Threaded drafts appended over IMAP: stock Bridge never sets ParentID on
@@ -218,7 +217,9 @@ in
         wants = [ "podman-protonmail-bridge.service" ];
       };
     };
-
+in
+{
+  flake.modules.nixos.agent-services = module;
   # `protonmail-login`: stop the headless daemon, open an interactive Bridge CLI
   # against the same volume, restart the daemon on exit (even if cancelled).
   # Inside: run `login`, then `list` + `info 0` to read the SMTP password into

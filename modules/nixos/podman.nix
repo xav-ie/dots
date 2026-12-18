@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.linux = _: {
+let
+  module = _: {
     config = {
       virtualisation = {
         podman = {
@@ -31,4 +31,8 @@
       ];
     };
   };
+in
+{
+  flake.modules.nixos.linux = module;
+  flake.modules.nixos.podman = module;
 }

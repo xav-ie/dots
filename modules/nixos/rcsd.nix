@@ -25,8 +25,8 @@
 # nox's data dir with the container stopped, then hand it to the rcsd user:
 #   rsync -a "nox:Library/Application Support/OpenMessage/" /var/lib/rcsd/
 #   chown -R 7007:7007 /var/lib/rcsd
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -104,7 +104,10 @@
     in
     {
       options.services.rcsd = {
-        enable = lib.mkEnableOption "rcsd and rcsd-web behind traefik";
+        # On by default: only hosts that run the agent services import this.
+        enable = lib.mkEnableOption "rcsd and rcsd-web behind traefik" // {
+          default = true;
+        };
 
         subdomain = lib.mkOption {
           type = lib.types.str;
@@ -193,4 +196,7 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

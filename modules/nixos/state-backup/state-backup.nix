@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -157,4 +157,8 @@
         };
       };
     };
+in
+{
+  flake.modules.nixos.praesidium = module;
+  flake.modules.nixos.service-host = module;
 }

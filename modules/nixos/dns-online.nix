@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.linux =
+let
+  module =
     { pkgs, ... }:
     {
       # A readiness target for "the system resolver actually answers queries",
@@ -50,4 +50,8 @@
           '';
       };
     };
+in
+{
+  flake.modules.nixos.linux = module;
+  flake.modules.nixos.dns-online = module;
 }

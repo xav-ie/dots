@@ -18,6 +18,7 @@ in
         inputs.virtual-headset.nixosModules.default
         inputs.home-manager.nixosModules.home-manager
         ./_praesidium-body.nix
+        flakeModules.nixos.agent-services
       ];
 
       nixpkgs.hostPlatform = "x86_64-linux";

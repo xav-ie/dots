@@ -1,5 +1,5 @@
-{
-  flake.modules.nixos.praesidium =
+let
+  module =
     {
       config,
       lib,
@@ -84,4 +84,7 @@
         systemd.services."podman-${name}".serviceConfig.TimeoutStartSec = lib.mkForce "30min";
       };
     };
+in
+{
+  flake.modules.nixos.agent-services = module;
 }

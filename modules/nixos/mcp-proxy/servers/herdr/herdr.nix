@@ -1,6 +1,12 @@
 {
-  flake.modules.nixos.praesidium =
-    { config, pkgs, ... }:
+  # Rides with the agent services, but herdr itself only runs on praesidium.
+  flake.modules.nixos.agent-services =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       home = "/home/${config.defaultUser}";
       server = pkgs.writers.writePython3Bin "herdr-mcp" {
@@ -14,7 +20,7 @@
       } (builtins.readFile ./server.py);
     in
     {
-      services.mcp-proxy.servers.herdr = {
+      services.mcp-proxy.servers.herdr = lib.mkIf (config.networking.hostName == "praesidium") {
         command = "${server}/bin/herdr-mcp";
         packages = [ server ];
         envVars = {
